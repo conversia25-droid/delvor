@@ -4,7 +4,7 @@
 -- Antes: a fatura mensal da locação ficava só dentro do contrato, sem
 -- baixa e fora do financeiro (caixa, contas, fluxo, DRE).
 --
--- Agora: rental_invoice_to_receivable(fatura, forma, vencimento, recebido)
+-- Agora: rental_invoice_to_receivable(fatura, forma, vencimento, recebido, data do pagamento)
 --   • cria uma venda "Locação" faturada para o cliente do contrato, com os
 --     itens da fatura e UM pagamento: pendente (aparece em Contas a
 --     receber, com baixa, conta, comprovante, cobrança) ou já pago, se
@@ -39,11 +39,14 @@ create trigger trg_guard_rental_invoice_company
   for each row execute function public.tg_guard_rental_invoice_company();
 
 -- ───────── fatura → Contas a receber ─────────
+-- (versão anterior sem a data do pagamento sai, para não ficarem duas)
+drop function if exists public.rental_invoice_to_receivable(uuid, text, date, boolean);
 create or replace function public.rental_invoice_to_receivable(
   p_invoice  uuid,
   p_method   text default 'boleto',
   p_due      date default null,
-  p_received boolean default false
+  p_received boolean default false,
+  p_paid_on  date default null      -- quando foi recebido (só com p_received); padrão hoje
 )
 returns uuid
 language plpgsql
@@ -57,6 +60,7 @@ declare
   v_today date := (now() at time zone 'America/Sao_Paulo')::date;
   v_ref   text;
   v_has_items boolean;
+  v_paid  date;
 begin
   select * into v_inv from public.rental_invoices where id = p_invoice for update;
   if not found then raise exception 'Fatura não encontrada.'; end if;
@@ -69,7 +73,11 @@ begin
   if v_inv.sale_id is not null then
     return v_inv.sale_id;          -- já lançada: devolve a mesma venda
   end if;
-  if coalesce(v_inv.total, 0) <= 0 then raise exception 'Fatura sem valor.'; end if;
+  if coalesce(v_inv.total, 0) <= 0 then
+    raise exception 'Fatura sem valor (R$ 0,00). Confira a mensalidade dos equipamentos do contrato e gere a fatura de novo.';
+  end if;
+  v_paid := coalesce(p_paid_on, v_today);
+  if p_received and v_paid > v_today then raise exception 'A data do pagamento não pode ser no futuro.'; end if;
 
   select * into v_ct from public.rental_contracts where id = v_inv.contract_id;
   v_ref := to_char(v_inv.reference_month, 'MM/YYYY');
@@ -97,8 +105,11 @@ begin
   values (v_sale, coalesce(nullif(p_method, ''), 'boleto')::public.payment_method,
           case when p_received then 'pago' else 'pendente' end::public.payment_status,
           v_inv.total,
-          case when p_received then v_today else coalesce(p_due, v_inv.due_date) end,
-          case when p_received then now() end);
+          case when p_received then v_paid else coalesce(p_due, v_inv.due_date) end,
+          case when p_received then
+            case when v_paid = v_today then now()
+                 else (v_paid::timestamp + interval '12 hours') at time zone 'America/Sao_Paulo' end
+          end);
 
   update public.rental_invoices
      set sale_id = v_sale,
@@ -107,7 +118,7 @@ begin
   return v_sale;
 end $$;
 
-grant execute on function public.rental_invoice_to_receivable(uuid, text, date, boolean) to authenticated;
+grant execute on function public.rental_invoice_to_receivable(uuid, text, date, boolean, date) to authenticated;
 
 -- ───────── baixa/estorno da venda acompanha a fatura ─────────
 create or replace function public.tg_rental_invoice_paid_sync()
