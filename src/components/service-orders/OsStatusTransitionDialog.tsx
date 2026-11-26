@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { useCompanySettings } from "@/lib/companySettings";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 
@@ -78,6 +79,7 @@ export default function OsStatusTransitionDialog({
   }
 
   const [notify, setNotify] = useState(false);
+  const { settings: activ } = useCompanySettings();
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -88,9 +90,10 @@ export default function OsStatusTransitionDialog({
       "diagnostico", "aguardando_aprovacao", "aguardando_peca",
       "em_execucao", "concluida", "entregue", "cancelada",
     ];
-    setNotify(visibleStatuses.includes(toStatus));
+    // Ativações: aviso ao cliente desligado, ou "já vir marcado" desligado.
+    setNotify(activ.notifyCustomerOs && activ.osNotifyDefault && visibleStatuses.includes(toStatus));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, toStatus, customer?.name]);
+  }, [open, toStatus, customer?.name, activ.notifyCustomerOs, activ.osNotifyDefault]);
 
   const phone = pickWhatsapp({
     whatsapp: customer?.whatsapp,
@@ -128,8 +131,14 @@ export default function OsStatusTransitionDialog({
                 <MessageSquare className="h-4 w-4 text-emerald-500" />
                 Notificar cliente por WhatsApp
               </Label>
-              <Switch id="notify-toggle" checked={notify && !!phone} onCheckedChange={(v) => setNotify(v)} disabled={!phone} />
+              <Switch id="notify-toggle" checked={notify && !!phone && activ.notifyCustomerOs} onCheckedChange={(v) => setNotify(v)} disabled={!phone || !activ.notifyCustomerOs} />
             </div>
+
+            {!activ.notifyCustomerOs && (
+              <div className="text-xs text-muted-foreground">
+                Aviso ao cliente desligado em Configurações → Ativações.
+              </div>
+            )}
 
             {!phone && (
               <div className="text-xs text-amber-700 dark:text-amber-400">

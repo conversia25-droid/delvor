@@ -86,6 +86,7 @@ import { OS_STATUS_LABELS } from "@/types/delvor";
 import { formatBRL } from "@/lib/formatters";
 import { notifyTechnicianAboutOS } from "@/lib/notifyTechnicianOS";
 import { notifyCustomerAboutOSStatus, isAutoNotifyStatus } from "@/lib/notifyCustomerOSStatus";
+import { useCompanySettings } from "@/lib/companySettings";
 import { ensureLeadFromCustomer } from "@/lib/leads";
 import { generateOsPdf } from "@/lib/osPdf";
 import { imageToDataUrl, loadCompanyHeader } from "@/lib/companyInfo";
@@ -329,6 +330,7 @@ export default function ServiceOrderEditor() {
   const total = Math.max(0, partsTotal + laborTotal - (discount || 0));
 
   const perms = usePermissions();
+  const { settings: activ } = useCompanySettings();
   const isOwnerOrTech = !!user && (os?.opened_by === user.id || os?.technician_id === user.id);
   const isManagerScope = perms.isManager;
   const closed = status === "faturada" || status === "cancelada";
@@ -564,8 +566,9 @@ export default function ServiceOrderEditor() {
     // Notifica cliente via WhatsApp se:
     //  - user marcou "Notificar cliente" no dialog (manual), OU
     //  - status é "concluida"/"entregue" (AUTOMÁTICO sempre)
-    const isAutoStatus = isAutoNotifyStatus(target);
-    const shouldNotify = opts.notifyCustomer || isAutoStatus;
+    // Ativações: o aviso automático pode estar desligado (aí só manda se marcou).
+    const isAutoStatus = activ.osAutoNotifyDone && isAutoNotifyStatus(target);
+    const shouldNotify = activ.notifyCustomerOs && (opts.notifyCustomer || isAutoStatus);
 
     if (shouldNotify && user?.company_id && oid) {
       notifyCustomerAboutOSStatus({

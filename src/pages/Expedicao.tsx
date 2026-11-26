@@ -1372,6 +1372,8 @@ function AssignDialog({
     onAssigned();
     if (!courier.whatsapp) {
       toast({ title: `Atribuído a ${courier.name}`, description: "Ele não tem WhatsApp cadastrado: copie o link e mande por outro meio." });
+    } else if (r.channel === "desligado") {
+      toast({ title: `Atribuído a ${courier.name}`, description: "Alerta no WhatsApp desligado nas Ativações: copie o link ou a mensagem." });
     } else if (r.sent) {
       toast({ title: `Atribuído a ${courier.name}`, description: r.channel === "wame" ? "Abrimos o WhatsApp com a mensagem pronta." : "Alerta enviado no WhatsApp dele." });
     } else {
@@ -1403,6 +1405,8 @@ function AssignDialog({
               <span>
                 {!result.courier.whatsapp
                   ? "Ele não tem WhatsApp cadastrado. Mande o link ou a mensagem por outro meio."
+                  : result.channel === "desligado"
+                    ? "O alerta automático está desligado em Configurações → Ativações. Copie o link ou a mensagem."
                   : result.sent
                     ? result.channel === "wame" ? "Abrimos o WhatsApp com a mensagem pronta; é só enviar." : "Alerta enviado no WhatsApp dele, com endereço e link."
                     : "O WhatsApp não saiu. Copie a mensagem e mande por outro meio."}

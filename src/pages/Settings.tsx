@@ -1,5 +1,5 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Settings as SettingsIcon, User, Building2, Palette, Lock, MessageSquare, CreditCard } from "lucide-react";
+import { Settings as SettingsIcon, User, Building2, Palette, Lock, MessageSquare, CreditCard, ToggleRight } from "lucide-react";
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -9,8 +9,9 @@ import CompanySettings from "@/components/settings/CompanySettings";
 import AppearanceSettings from "@/components/settings/AppearanceSettings";
 import WhatsAppSettings from "@/components/settings/WhatsAppSettings";
 import BillingSettings from "@/components/settings/BillingSettings";
+import ActivationsSettings from "@/components/settings/ActivationsSettings";
 
-type Tab = "profile" | "company" | "billing" | "whatsapp" | "appearance";
+type Tab = "profile" | "company" | "billing" | "whatsapp" | "ativacoes" | "appearance";
 
 export default function Settings() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -20,7 +21,7 @@ export default function Settings() {
   const requested = (searchParams.get("tab") as Tab) || "profile";
   // Abas restritas a admin/gerente
   const isAdminOrManager = perms.isAdmin || perms.isManager;
-  const requiresElevation: Tab[] = ["company", "billing", "whatsapp"];
+  const requiresElevation: Tab[] = ["company", "billing", "whatsapp", "ativacoes"];
   const tab: Tab =
     requiresElevation.includes(requested) && !isAdminOrManager ? "profile" : requested;
 
@@ -77,6 +78,16 @@ export default function Settings() {
             </TabsTrigger>
           )}
 
+          {isAdminOrManager ? (
+            <TabsTrigger value="ativacoes">
+              <ToggleRight className="h-3.5 w-3.5 mr-1" /> Ativações
+            </TabsTrigger>
+          ) : (
+            <TabsTrigger value="ativacoes" disabled title="Apenas admin/gerente">
+              <Lock className="h-3.5 w-3.5 mr-1" /> Ativações
+            </TabsTrigger>
+          )}
+
           <TabsTrigger value="appearance">
             <Palette className="h-3.5 w-3.5 mr-1" /> Aparência
           </TabsTrigger>
@@ -117,6 +128,10 @@ export default function Settings() {
               Só administradores e gerentes podem gerenciar a conexão do WhatsApp.
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="ativacoes" className="mt-6">
+          {isAdminOrManager ? <ActivationsSettings /> : null}
         </TabsContent>
 
         <TabsContent value="appearance" className="mt-6">

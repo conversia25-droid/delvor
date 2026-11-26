@@ -2,6 +2,7 @@
    Idêntico nos dois repos. */
 import { supabase } from "@/integrations/supabase/client";
 import { sendWhatsApp } from "@/lib/whatsapp";
+import { getCompanySettings } from "@/lib/companySettings";
 
 const db = supabase as any;
 
@@ -199,6 +200,8 @@ export async function assignTasks(opts: {
     if (error) return { error: error.message, sent: false };
   }
   if (!opts.courier.whatsapp) return { error: null, sent: false };
+  // Ativações: alerta ao motoqueiro desligado → só atribui.
+  if (!(await getCompanySettings(opts.companyId)).courierAlert) return { error: null, sent: false, channel: "desligado" };
   const r = await sendWhatsApp(opts.courier.whatsapp, courierMessage(opts.courier, opts.tasks, opts.companyName), {
     companyId: opts.companyId, userId: opts.userId,
   });

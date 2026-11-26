@@ -8,6 +8,7 @@
 --
 --   73  busca de produto/serviço (sem acento, qualquer ordem, mais campos)
 --   74  fatura da locação entra em Contas a receber (baixa, caixa, cobrança)
+--   75  Ativações (liga/desliga automações: WhatsApp da OS, alerta do motoqueiro)
 --
 -- Não altera dados existentes. Pode rodar mais de uma vez.
 -- Se o Studio avisar de "destructive operations", pode clicar no verde.
@@ -278,10 +279,36 @@ create trigger trg_rental_invoice_unlinked
   for each row execute function public.tg_rental_invoice_unlinked();
 
 
+-- ##################################################################
+-- 20260507120075_ativacoes
+-- ##################################################################
+-- =====================================================================
+-- 75 — Ativações (liga/desliga automações por empresa)
+--
+-- companies.settings (jsonb) guarda as escolhas novas; as duas chaves
+-- que já existiam continuam em colunas próprias:
+--   notify_customer_os_status  avisar o cliente no WhatsApp quando a OS muda de status
+--   notify_technician_new_os   avisar o técnico quando recebe uma OS
+-- Chaves do settings (ausente = ligado, o comportamento de antes):
+--   os_notify_default       "avisar o cliente" já vem marcado ao mudar o status da OS
+--   os_auto_notify_done     avisa sozinho ao concluir/entregar, mesmo sem marcar
+--   courier_whatsapp_alert  manda WhatsApp ao motoqueiro ao atribuir entrega
+-- Só admin altera (policy companies_update já existente).
+-- =====================================================================
+
+alter table public.companies
+  add column if not exists settings jsonb not null default '{}'::jsonb;
+
+-- Existe no banco do ar, mas não estava em nenhuma migration do repositório.
+alter table public.companies
+  add column if not exists notify_customer_os_status boolean not null default true;
+
+
 -- ───────── CONFERÊNCIA (o Studio mostra só este resultado) ─────────
 select 'busca de produto e serviço (73)' as item,
        to_regprocedure('public.search_products(text,integer,boolean,uuid)') is not null
        and to_regprocedure('public.search_services(text,integer)') is not null as ok
 union all select 'fatura da locação → Contas a receber (74)', to_regprocedure('public.rental_invoice_to_receivable(uuid,text,date,boolean)') is not null
 union all select 'baixa da venda deixa a fatura paga (74)', exists (select 1 from pg_trigger where tgname = 'trg_rental_invoice_paid_sync')
-union all select 'fatura só da própria empresa (74)', exists (select 1 from pg_trigger where tgname = 'trg_guard_rental_invoice_company');
+union all select 'fatura só da própria empresa (74)', exists (select 1 from pg_trigger where tgname = 'trg_guard_rental_invoice_company')
+union all select 'ativações (75)', exists (select 1 from information_schema.columns where table_schema='public' and table_name='companies' and column_name='settings');
