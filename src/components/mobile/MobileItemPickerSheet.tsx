@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Package, Search, Wrench } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { searchProducts, searchServices } from "@/lib/productSearch";
 
 import { Input } from "@/components/ui/input";
 import {
@@ -60,30 +61,12 @@ export default function MobileItemPickerSheet({
     const t = setTimeout(async () => {
       setLoading(true);
       const q = query.trim();
-      const ilike = q ? `%${q}%` : null;
       if (tab === "peca") {
-        let req = supabase
-          .from("products" as any)
-          .select("*")
-          .eq("company_id", companyId)
-          .eq("active", true)
-          .is("hidden_at", null)
-          .order("name")
-          .limit(50);
-        if (ilike) req = req.or(`name.ilike.${ilike},sku.ilike.${ilike},brand.ilike.${ilike}`);
-        const { data } = await req;
-        if (!cancelled) setProducts((data as any[]) ?? []);
+        const data = await searchProducts(companyId, q, { limit: 50 });
+        if (!cancelled) setProducts(data);
       } else {
-        let req = supabase
-          .from("services_catalog" as any)
-          .select("*")
-          .eq("company_id", companyId)
-          .eq("active", true)
-          .order("name")
-          .limit(50);
-        if (ilike) req = req.ilike("name", ilike);
-        const { data } = await req;
-        if (!cancelled) setServices((data as any[]) ?? []);
+        const data = await searchServices(companyId, q, 50);
+        if (!cancelled) setServices(data);
       }
       if (!cancelled) setLoading(false);
     }, 250);

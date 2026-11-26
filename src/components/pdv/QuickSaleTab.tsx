@@ -6,6 +6,7 @@ import {
 
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { searchProducts, searchServices } from "@/lib/productSearch";
 import { toast } from "@/components/ui/use-toast";
 
 import { Button } from "@/components/ui/button";
@@ -163,29 +164,17 @@ export default function QuickSaleTab({ onSold }: Props) {
     if (!q) { setResults([]); return; }
     const t = setTimeout(async () => {
       setSearching(true);
-      const [prodRes, servRes] = await Promise.all([
-        supabase
-          .from("products" as any)
-          .select("id, name, sku, barcode, sale_price, stock_qty, stock_min, unit")
-          .eq("company_id", companyId)
-          .is("hidden_at", null)
-          .or(`name.ilike.%${q}%,sku.ilike.%${q}%,barcode.ilike.%${q}%`)
-          .limit(20),
-        supabase
-          .from("services_catalog" as any)
-          .select("id, name, code, default_price")
-          .eq("company_id", companyId)
-          .eq("active", true)
-          .ilike("name", `%${q}%`)
-          .limit(10),
+      const [prodRows, servRows] = await Promise.all([
+        searchProducts(companyId, q, { limit: 20 }),
+        searchServices(companyId, q, 10),
       ]);
-      const prods: SearchResult[] = ((prodRes.data as any[]) || []).map((p) => ({
+      const prods: SearchResult[] = prodRows.map((p) => ({
         id: p.id, kind: "produto", name: p.name,
         price: Number(p.sale_price || 0), stock: Number(p.stock_qty || 0),
         stock_min: p.stock_min != null ? Number(p.stock_min) : null,
         sku: p.sku, unit: p.unit,
       }));
-      const servs: SearchResult[] = ((servRes.data as any[]) || []).map((s) => ({
+      const servs: SearchResult[] = servRows.map((s) => ({
         id: s.id, kind: "servico", name: s.name,
         price: Number(s.default_price || 0), stock: null,
         stock_min: null,

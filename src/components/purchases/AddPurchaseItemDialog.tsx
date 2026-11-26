@@ -3,6 +3,7 @@ import { Package, Search, Plus } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { searchProducts, searchServices } from "@/lib/productSearch";
 import { usePermissions } from "@/hooks/usePermissions";
 
 import {
@@ -46,25 +47,10 @@ export default function AddPurchaseItemDialog({
     let cancelled = false;
     const t = setTimeout(async () => {
       setLoading(true);
-      let req = supabase
-        .from("products" as any)
-        .select("*")
-        .eq("company_id", companyId)
-        .is("hidden_at", null)
-        .order("name")
-        .limit(50);
-      // Filtra por fornecedor (se já tiver vinculado)
-      if (supplierId) {
-        req = req.or(`supplier_id.eq.${supplierId},supplier_id.is.null`);
-      }
-      const q = query.trim();
-      if (q) {
-        const ilike = `%${q}%`;
-        req = req.or(`name.ilike.${ilike},sku.ilike.${ilike},brand.ilike.${ilike},model.ilike.${ilike},barcode.ilike.${ilike}`);
-      }
-      const { data } = await req;
+      // Na compra entram também os inativos; filtra pelo fornecedor (ou sem fornecedor).
+      const data = await searchProducts(companyId, query.trim(), { limit: 50, onlyActive: false, supplierId: supplierId || null });
       if (!cancelled) {
-        setItems((data as any[]) ?? []);
+        setItems(data);
         setLoading(false);
       }
     }, 200);

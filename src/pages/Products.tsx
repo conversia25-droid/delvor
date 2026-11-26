@@ -53,6 +53,7 @@ import ProductFormDialog from "@/components/products/ProductFormDialog";
 import StockAdjustDialog from "@/components/products/StockAdjustDialog";
 import StockHistoryDialog from "@/components/products/StockHistoryDialog";
 import ImageLightbox from "@/components/ImageLightbox";
+import { matchesSearch } from "@/lib/productSearch";
 
 const TYPE_LABEL: Record<ProductType, string> = {
   equipamento:    "Equipamento",
@@ -103,8 +104,20 @@ export default function Products() {
   async function load() {
     if (!companyId) return;
     setLoading(true);
+    // O servidor devolve no máximo 1000 linhas por vez: lê em páginas.
+    const readAllProducts = async () => {
+      const all: any[] = [];
+      for (let from = 0; ; from += 1000) {
+        const r = await supabase.from("products" as any).select("*").eq("company_id", companyId).is("hidden_at", null)
+          .order("name").order("id").range(from, from + 999);
+        if (r.error) return { data: null, error: r.error };
+        all.push(...((r.data as any[]) ?? []));
+        if (!r.data || r.data.length < 1000) break;
+      }
+      return { data: all, error: null };
+    };
     const [pr, cr, sr] = await Promise.all([
-      supabase.from("products" as any).select("*").eq("company_id", companyId).is("hidden_at", null).order("name"),
+      readAllProducts(),
       supabase.from("product_categories" as any).select("*").eq("company_id", companyId).order("name"),
       supabase.from("suppliers" as any).select("*").eq("company_id", companyId).eq("active", true).order("name"),
     ]);
@@ -127,11 +140,15 @@ export default function Products() {
       if (filterCategory !== "all" && p.category_id !== filterCategory) return false;
       if (onlyLowStock && !(p.active && p.stock_min != null && p.stock_qty < p.stock_min)) return false;
       if (!q) return true;
-      const blob = [p.sku, p.name, p.brand, p.model, p.barcode, p.description]
-        .filter(Boolean).join(" ").toLowerCase();
-      return blob.includes(q);
+      // Mesma regra da busca do PDV/venda: sem acento, palavras em qualquer ordem.
+      return matchesSearch([
+        p.sku, p.name, p.brand, p.model, p.barcode, p.description, (p as any).tax_ncm,
+        (p as any).compatibility as string[] | null,
+        categories.find((c: any) => c.id === p.category_id)?.name,
+        suppliers.find((s: any) => s.id === (p as any).supplier_id)?.name,
+      ], q);
     });
-  }, [items, search, filterType, filterCategory, onlyLowStock]);
+  }, [items, search, filterType, filterCategory, onlyLowStock, categories, suppliers]);
 
   const stats = useMemo(() => {
     const total = items.length;

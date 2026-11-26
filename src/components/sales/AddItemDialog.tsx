@@ -3,6 +3,7 @@ import { Package, Tags, Search, Plus } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { searchProducts, searchServices } from "@/lib/productSearch";
 
 import {
   Dialog,
@@ -59,35 +60,13 @@ export default function AddItemDialog({ open, onOpenChange, onPick }: AddItemDia
     const t = setTimeout(async () => {
       setLoading(true);
       const q = query.trim();
-      const ilike = q ? `%${q}%` : null;
 
       if (tab === "product") {
-        let req = supabase
-          .from("products" as any)
-          .select("*")
-          .eq("company_id", companyId)
-          .eq("active", true)
-          .is("hidden_at", null)
-          .order("name")
-          .limit(50);
-        if (ilike) {
-          req = req.or(`name.ilike.${ilike},sku.ilike.${ilike},brand.ilike.${ilike},model.ilike.${ilike},barcode.ilike.${ilike}`);
-        }
-        const { data } = await req;
-        if (!cancelled) setProducts((data as any[]) ?? []);
+        const data = await searchProducts(companyId, q, { limit: 50 });
+        if (!cancelled) setProducts(data);
       } else {
-        let req = supabase
-          .from("services_catalog" as any)
-          .select("*")
-          .eq("company_id", companyId)
-          .eq("active", true)
-          .order("name")
-          .limit(50);
-        if (ilike) {
-          req = req.or(`name.ilike.${ilike},code.ilike.${ilike},description.ilike.${ilike}`);
-        }
-        const { data } = await req;
-        if (!cancelled) setServices((data as any[]) ?? []);
+        const data = await searchServices(companyId, q, 50);
+        if (!cancelled) setServices(data);
       }
       if (!cancelled) setLoading(false);
     }, 200);
