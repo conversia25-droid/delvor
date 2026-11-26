@@ -67,6 +67,7 @@ import CustomerCombobox from "@/components/sales/CustomerCombobox";
 import AddRentalEquipmentDialog from "@/components/rentals/AddRentalEquipmentDialog";
 import RegisterReadingDialog from "@/components/rentals/RegisterReadingDialog";
 import GenerateInvoiceDialog from "@/components/rentals/GenerateInvoiceDialog";
+import InvoiceToReceivableDialog, { type InvoiceLite } from "@/components/rentals/InvoiceToReceivableDialog";
 import { usePermissions } from "@/hooks/usePermissions";
 
 type ContractItemRow = RentalContractItem & {
@@ -77,8 +78,11 @@ type ContractItemRow = RentalContractItem & {
 export default function RentalEditor() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const perms = usePermissions();
+  // Quem lança fatura no financeiro (migration 74): admin, gerente ou financeiro.
+  const canInvoiceFinance = perms.isManager || hasRole("financeiro");
+  const [launchInvoice, setLaunchInvoice] = useState<InvoiceLite | null>(null);
   const isNew = !id || id === "new";
 
   // Carrega equipe pra mostrar nome do técnico responsável de cada item
@@ -465,11 +469,12 @@ export default function RentalEditor() {
                     <TableHead className="w-32 text-right">Base</TableHead>
                     <TableHead className="w-32 text-right">Excedente</TableHead>
                     <TableHead className="w-32 text-right">Total</TableHead>
+                    <TableHead className="w-48 text-right">Financeiro</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {invoices.length === 0 && (
-                    <TableRow><TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
+                    <TableRow><TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
                       Nenhuma fatura gerada ainda. Use "Gerar fatura mensal" no topo.
                     </TableCell></TableRow>
                   )}
@@ -486,6 +491,23 @@ export default function RentalEditor() {
                         <TableCell className="text-right font-mono text-xs">{formatBRL(inv.base_total)}</TableCell>
                         <TableCell className="text-right font-mono text-xs">{formatBRL(inv.overage_total)}</TableCell>
                         <TableCell className="text-right font-mono font-semibold">{formatBRL(inv.total)}</TableCell>
+                        <TableCell className="text-right">
+                          {(inv as any).sale_id ? (
+                            <div className="flex items-center justify-end gap-2 text-xs">
+                              {inv.status !== "paga" && (
+                                <Link to="/financeiro/receber" className="font-medium text-primary hover:underline">Dar baixa</Link>
+                              )}
+                              <Link to={`/sales/${(inv as any).sale_id}`} className="text-muted-foreground hover:underline">Ver venda</Link>
+                            </div>
+                          ) : inv.status === "pendente" && canInvoiceFinance ? (
+                            <Button size="sm" variant="outline" className="h-7 text-xs"
+                              onClick={() => setLaunchInvoice({ id: inv.id, number: inv.number, reference_month: inv.reference_month, due_date: inv.due_date, total: Number(inv.total) })}>
+                              Cobrar / receber
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -497,6 +519,7 @@ export default function RentalEditor() {
       )}
 
       {/* DIALOGS */}
+      <InvoiceToReceivableDialog invoice={launchInvoice} onClose={() => setLaunchInvoice(null)} onDone={load} />
       {!isNew && contract && customerId && (
         <AddRentalEquipmentDialog
           open={addEquipOpen}
