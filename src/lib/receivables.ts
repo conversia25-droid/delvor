@@ -7,7 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
    A regra de caixa/taxa/antecipação mora no banco (migration 56).
 ==================================================================== */
 
-export const PENDING_METHODS = ["boleto", "crediario", "transferencia", "cartao_credito"] as const;
+/** Pago na hora só dinheiro, Pix e débito; o resto nasce pendente (a receber). */
+export const PENDING_METHODS = ["boleto", "crediario", "transferencia", "cartao_credito", "credito_avista", "credito_parcelado", "outro"] as const;
 export type PendingMethod = (typeof PENDING_METHODS)[number];
 
 export function isPendingMethod(method: string): method is PendingMethod {
@@ -20,6 +21,9 @@ export const DEFAULT_DUE_DAYS: Record<PendingMethod, number> = {
   crediario: 30,
   transferencia: 0,
   cartao_credito: 30,
+  credito_avista: 30,
+  credito_parcelado: 30,
+  outro: 0,
 };
 
 export const METHOD_LABELS: Record<string, string> = {
@@ -27,6 +31,8 @@ export const METHOD_LABELS: Record<string, string> = {
   pix: "Pix",
   boleto: "Boleto",
   cartao_credito: "Cartão crédito",
+  credito_avista: "Crédito à vista",
+  credito_parcelado: "Crédito parcelado",
   cartao_debito: "Cartão débito",
   transferencia: "Transferência",
   crediario: "Crediário",

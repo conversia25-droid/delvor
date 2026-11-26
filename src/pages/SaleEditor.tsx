@@ -23,7 +23,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/components/ui/use-toast";
-import { splitInstallments } from "@/lib/receivables";
+import { addDaysISO, DEFAULT_DUE_DAYS, isPendingMethod, localISODate, splitInstallments } from "@/lib/receivables";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -428,16 +428,26 @@ function SaleEditorInner() {
     }
     const remaining = Math.max(0, total - payments.reduce((s, p) => s + p.amount, 0));
     const amount = remaining > 0 ? remaining : total;
-    // Pra métodos à vista (dinheiro/pix/crédito à vista/débito) já marca como pago hoje
-    const isImmediate = ["dinheiro", "pix", "credito_avista", "cartao_debito"].includes(method);
+    // Pago na hora só dinheiro, Pix e débito; o resto nasce pendente com vencimento sugerido.
+    const isImmediate = !isPendingMethod(method);
     setPayments((arr) => [...arr, {
       method,
       status: isImmediate ? "pago" : "pendente",
       amount,
-      due_date: isImmediate ? new Date().toISOString().slice(0, 10) : null,
+      due_date: isImmediate ? localISODate() : addDaysISO((DEFAULT_DUE_DAYS as Record<string, number>)[method] ?? 30),
       paid_at: isImmediate ? new Date().toISOString() : null,
       notes: null,
     }]);
+  }
+
+  // Quanto falta (ou passa) para os pagamentos fecharem o total. Cancelado/estornado não conta.
+  const paymentsGap = useMemo(() => {
+    const lancado = payments.filter((p) => p.status !== "cancelado" && p.status !== "estornado").reduce((s, p) => s + p.amount, 0);
+    return Math.round((total - lancado) * 100) / 100;
+  }, [payments, total]);
+  /** Linha pendente com o valor que falta (Crediário; a pessoa troca a forma se quiser). */
+  function pendingRemainder(amount: number): PaymentDraft {
+    return { method: "crediario", status: "pendente", amount, due_date: addDaysISO(30), paid_at: null, notes: null };
   }
 
   // Diálogo de parcelamento — cria N parcelas distribuindo o valor restante
@@ -535,6 +545,20 @@ function SaleEditorInner() {
       }
     }
 
+    // Pagamentos não fecham o total: oferece lançar a diferença como pendente.
+    let pays = payments;
+    if (pays.length > 0 && paymentsGap > 0.009 && (editable || canEditPayments)) {
+      const ok = window.confirm(
+        `Faltam ${formatBRL(paymentsGap)} para fechar o total da venda.\n\n` +
+        `OK: lançar esse valor como pendente (Crediário — dá para trocar a forma depois).\n` +
+        `Cancelar: salvar assim mesmo.`,
+      );
+      if (ok) {
+        pays = [...pays, pendingRemainder(paymentsGap)];
+        setPayments(pays);
+      }
+    }
+
     setSaving(true);
     const newStatus = opts?.newStatus || status;
 
@@ -623,7 +647,8 @@ function SaleEditorInner() {
       await supabase.from("sale_payments" as any).delete().in("id", removedPaymentIds);
       setRemovedPaymentIds([]);
     }
-    for (const p of payments) {
+    const payErrors: string[] = [];
+    for (const p of pays) {
       // Sincroniza paid_at com o status: pago → carimba agora se ainda não tinha;
       // pendente/atrasado/estornado → zera o paid_at.
       const paidAt = p.status === "pago"
@@ -639,12 +664,17 @@ function SaleEditorInner() {
         notes: p.notes,
       };
       if (p.id) {
-        await supabase.from("sale_payments" as any).update(pPayload).eq("id", p.id);
+        const { error } = await supabase.from("sale_payments" as any).update(pPayload).eq("id", p.id);
+        if (error) payErrors.push(error.message);
       } else {
-        const { data } = await supabase.from("sale_payments" as any).insert(pPayload).select("id").single();
+        const { data, error } = await supabase.from("sale_payments" as any).insert(pPayload).select("id").single();
         if (data) p.id = (data as any).id;
+        if (error) payErrors.push(error.message);
       }
       p.paid_at = paidAt;  // reflete no draft pra UI não ficar dessincronizada
+    }
+    if (payErrors.length) {
+      toast({ title: "Algum pagamento não foi salvo", description: payErrors[0], variant: "destructive" });
     }
 
     setSaving(false);
@@ -1074,13 +1104,22 @@ function SaleEditorInner() {
                         setInstallDialogOpen(true);
                         return;
                       }
-                      // Se mudou pra um método à vista, já marca como pago
-                      const isImmediate = ["dinheiro", "pix", "credito_avista", "cartao_debito"].includes(v);
+                      // Dinheiro, Pix e débito: pago na hora. Qualquer outra forma
+                      // (boleto, crediário, cartão de crédito...) volta para pendente.
+                      const isImmediate = !isPendingMethod(v);
+                      const today = localISODate();
                       updatePayment(idx, {
                         method: v,
                         ...(isImmediate && p.status === "pendente"
-                          ? { status: "pago", paid_at: new Date().toISOString(), due_date: p.due_date || new Date().toISOString().slice(0, 10) }
-                          : {}),
+                          ? { status: "pago", paid_at: new Date().toISOString(), due_date: p.due_date || today }
+                          : !isImmediate && p.status === "pago"
+                            ? {
+                                status: "pendente", paid_at: null,
+                                due_date: p.due_date && p.due_date > today
+                                  ? p.due_date
+                                  : addDaysISO((DEFAULT_DUE_DAYS as Record<string, number>)[v] ?? 30),
+                              }
+                            : {}),
                       });
                     }}
                     disabled={!editable}
@@ -1140,6 +1179,20 @@ function SaleEditorInner() {
                 </div>
               </div>
             ))}
+            {payments.length > 0 && Math.abs(paymentsGap) > 0.009 && (
+              <div className={`flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-sm ${paymentsGap > 0 ? "bg-amber-500/10 text-amber-800 dark:text-amber-400" : "bg-red-500/10 text-red-700 dark:text-red-400"}`}>
+                <span>
+                  {paymentsGap > 0
+                    ? <>Faltam <strong className="font-mono">{formatBRL(paymentsGap)}</strong> para fechar o total da venda.</>
+                    : <>Os pagamentos passam <strong className="font-mono">{formatBRL(-paymentsGap)}</strong> do total da venda.</>}
+                </span>
+                {paymentsGap > 0 && (editable || canEditPayments) && (
+                  <Button size="sm" variant="outline" className="ml-auto h-7" onClick={() => setPayments((arr) => [...arr, pendingRemainder(paymentsGap)])}>
+                    <Plus className="h-3.5 w-3.5 mr-1" /> Lançar {formatBRL(paymentsGap)} como pendente
+                  </Button>
+                )}
+              </div>
+            )}
             {editable && payments.length > 0 && (
               <div className="flex gap-2 flex-wrap pt-2 border-t border-border/40">
                 <Button variant="outline" size="sm" onClick={() => setInstallDialogOpen(true)}>

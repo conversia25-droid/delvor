@@ -39,6 +39,7 @@ import type {
   Customer, Product, ServiceCatalogItem,
   PaymentMethod, PaymentStatus,
 } from "@/types/delvor";
+import { isPendingMethod } from "@/lib/receivables";
 import { SALE_STATUS_LABELS } from "@/types/delvor";
 import { formatBRL, formatDateBR } from "@/lib/formatters";
 
@@ -927,7 +928,7 @@ function PaymentEditorSheet({
         <div className="p-4 space-y-3">
           <div>
             <Label className="text-xs">Método</Label>
-            <Select value={method} onValueChange={(v: PaymentMethod) => { setMethod(v); if (v === "pix") setPStatus("pago"); }}>
+            <Select value={method} onValueChange={(v: PaymentMethod) => { setMethod(v); setPStatus(isPendingMethod(v) ? "pendente" : "pago"); }}>
               <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {PAYMENT_METHODS.map((m) => (
