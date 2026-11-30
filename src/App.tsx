@@ -459,7 +459,7 @@ function AppContent() {
   }, [companyId, leadMap, loading]);
 
   if (loading) {
-    return <FullPageLoader label="Carregando sessão..." />;
+    return <FullPageLoader label="Conferindo seu acesso…" />;
   }
 
   return (

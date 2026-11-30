@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   Wallet, Lock, Unlock, TrendingDown, TrendingUp, Loader2,
@@ -30,6 +30,8 @@ import { loadCompanyHeader, imageToDataUrl } from "@/lib/companyInfo";
 import Sales from "@/pages/Sales";
 import QuickSaleTab from "@/components/pdv/QuickSaleTab";
 import CashAdminTab from "@/components/pdv/CashAdminTab";
+// Venda completa é a principal do PDV (pedido do usuário, 30/11): o mesmo editor de /sales/new.
+const SaleEditor = lazy(() => import("@/pages/SaleEditor"));
 import { usePermissions } from "@/hooks/usePermissions";
 
 function moneyInput(v: string): number {
@@ -37,7 +39,8 @@ function moneyInput(v: string): number {
   return isNaN(n) ? 0 : n;
 }
 
-type PdvTab = "caixa" | "vender" | "vendas" | "caixas";
+/** "completa" = venda completa (padrão) · "vender" = venda rápida (mantém links antigos ?tab=vender). */
+type PdvTab = "completa" | "vender" | "caixa" | "vendas" | "caixas";
 
 /* ====================================================================
    SHELL COM ABAS
@@ -46,7 +49,7 @@ export default function PDV() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const perms = usePermissions();
-  const tab = (searchParams.get("tab") as PdvTab) || "vender";
+  const tab = (searchParams.get("tab") as PdvTab) || "completa";
 
   function setTab(t: PdvTab) {
     const next = new URLSearchParams(searchParams);
@@ -54,7 +57,7 @@ export default function PDV() {
     setSearchParams(next, { replace: true });
   }
 
-  /* Atalhos globais do PDV: F4 = venda rápida · F6 = venda completa */
+  /* Atalhos globais do PDV: F6 = venda completa · F4 = venda rápida */
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "F4") {
@@ -62,7 +65,7 @@ export default function PDV() {
         setTab("vender");
       } else if (e.key === "F6") {
         e.preventDefault();
-        navigate("/sales/new");
+        setTab("completa");
       }
     }
     window.addEventListener("keydown", onKey);
@@ -81,20 +84,20 @@ export default function PDV() {
             Controle de caixa e vendas no mesmo lugar.
           </p>
         </div>
-        <Button variant="outline" onClick={() => navigate("/sales/new")}>
-          <FileText className="h-4 w-4 mr-2" /> Venda completa
-          <kbd className="ml-2 text-[10px] font-mono bg-muted rounded px-1.5 py-0.5">F6</kbd>
-        </Button>
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as PdvTab)}>
         <TabsList>
-          <TabsTrigger value="caixa">
-            <Wallet className="h-3.5 w-3.5 mr-1" /> Caixa
+          <TabsTrigger value="completa">
+            <FileText className="h-3.5 w-3.5 mr-1" /> Venda completa
+            <kbd className="ml-1.5 text-[9px] font-mono opacity-60">F6</kbd>
           </TabsTrigger>
           <TabsTrigger value="vender">
-            <Zap className="h-3.5 w-3.5 mr-1" /> Vender
+            <Zap className="h-3.5 w-3.5 mr-1" /> Venda rápida
             <kbd className="ml-1.5 text-[9px] font-mono opacity-60">F4</kbd>
+          </TabsTrigger>
+          <TabsTrigger value="caixa">
+            <Wallet className="h-3.5 w-3.5 mr-1" /> Caixa
           </TabsTrigger>
           <TabsTrigger value="vendas">
             <ShoppingCart className="h-3.5 w-3.5 mr-1" /> Vendas
@@ -106,8 +109,13 @@ export default function PDV() {
           )}
         </TabsList>
 
+        <TabsContent value="completa" className="mt-6">
+          <Suspense fallback={<div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>}>
+            <SaleEditor />
+          </Suspense>
+        </TabsContent>
         <TabsContent value="caixa" className="mt-6">
-          <CashTab onOpened={() => setTab("vender")} />
+          <CashTab onOpened={() => setTab("completa")} />
         </TabsContent>
         <TabsContent value="vender" className="mt-6">
           {/* onSold: fica na aba pra agilizar a próxima venda — carrinho já limpa sozinho */}
