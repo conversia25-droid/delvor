@@ -492,21 +492,28 @@ function SaleEditorInner() {
   }
 
   /* =========================================================
-     ATALHOS DE TECLADO
-     Ctrl+S = salvar · F2 = adicionar item · F3 = adicionar parcela
+     ATALHOS DE TECLADO (estilo PDV de mercado)
+     F2 item · F3 cliente · F7 desconto · F8 pagamento · F9 faturar
+     F10 / Ctrl+S salvar · Ctrl+P imprimir. Com uma janela aberta, só
+     o Esc vale (as teclas não disparam por trás do diálogo).
   ========================================================= */
   useEffect(() => {
+    const click = (id: string) => (document.getElementById(id) as HTMLButtonElement | null)?.click();
     function onKey(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
+      const k = e.key;
+      if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "s") { e.preventDefault(); click("sale-save-btn"); }
+      else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "p") { e.preventDefault(); click("sale-print-btn"); }
+      else if (k === "F10") { e.preventDefault(); click("sale-save-btn"); }
+      else if (k === "F2") { e.preventDefault(); click("sale-additem-btn"); }
+      else if (k === "F3") { e.preventDefault(); (document.querySelector("#sale-customer button") as HTMLButtonElement | null)?.click(); }
+      else if (k === "F7") {
         e.preventDefault();
-        document.getElementById("sale-save-btn")?.click();
-      } else if (e.key === "F2") {
-        e.preventDefault();
-        document.getElementById("sale-additem-btn")?.click();
-      } else if (e.key === "F3") {
-        e.preventDefault();
-        document.getElementById("sale-addparcel-btn")?.click();
+        const el = document.querySelector<HTMLInputElement>("#sale-discount input");
+        el?.focus(); el?.select();
       }
+      else if (k === "F8") { e.preventDefault(); click("sale-addparcel-btn"); }
+      else if (k === "F9") { e.preventDefault(); click("sale-invoice-btn"); }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -525,7 +532,7 @@ function SaleEditorInner() {
   /* =========================================================
      SAVE
   ========================================================= */
-  async function persist(opts?: { newStatus?: SaleStatus }) {
+  async function persist(opts?: { newStatus?: SaleStatus; forceId?: string; skipGapCheck?: boolean }) {
     if (!user?.company_id) return null;
 
     // Modo "só pagamentos": venda já fechada (faturada/entregue) — só atualiza
@@ -547,7 +554,7 @@ function SaleEditorInner() {
 
     // Pagamentos não fecham o total: oferece lançar a diferença como pendente.
     let pays = payments;
-    if (pays.length > 0 && paymentsGap > 0.009 && (editable || canEditPayments)) {
+    if (!opts?.skipGapCheck && pays.length > 0 && paymentsGap > 0.009 && (editable || canEditPayments)) {
       const ok = window.confirm(
         `Faltam ${formatBRL(paymentsGap)} para fechar o total da venda.\n\n` +
         `OK: lançar esse valor como pendente (Crediário — dá para trocar a forma depois).\n` +
@@ -562,7 +569,7 @@ function SaleEditorInner() {
     setSaving(true);
     const newStatus = opts?.newStatus || status;
 
-    let saleId = sale?.id;
+    let saleId = opts?.forceId || sale?.id;
 
     if (!paymentsOnly) {
       const headerPayload: any = {
@@ -698,10 +705,15 @@ function SaleEditorInner() {
   }
 
   async function handleInvoice() {
+    if (actioning || saving) return;
     setActioning("invoice");
-    const sid = await persist({ newStatus: "faturado" });
+    // Venda ainda não salva: grava primeiro e fatura numa segunda etapa. A baixa
+    // de estoque é disparada na MUDANÇA para faturado; gravar já faturada pulava a baixa.
+    let sid: string | null | undefined = sale?.id;
+    if (!sid) sid = await persist();
+    const done = sid ? await persist({ newStatus: "faturado", forceId: sid, skipGapCheck: !sale?.id }) : null;
     setActioning(null);
-    if (sid) toast({ title: "Pedido faturado", description: "Estoque foi baixado automaticamente." });
+    if (done) toast({ title: "Pedido faturado", description: "Estoque foi baixado automaticamente." });
   }
 
   async function handleDeliver() {
@@ -844,7 +856,7 @@ function SaleEditorInner() {
               <Button variant="outline" onClick={() => handlePdf("download")} title="Baixar PDF">
                 <FileDown className="h-4 w-4 mr-1" /> PDF
               </Button>
-              <Button variant="outline" onClick={() => handlePdf("print")} title="Abrir e imprimir direto">
+              <Button id="sale-print-btn" variant="outline" onClick={() => handlePdf("print")} title="Abrir e imprimir direto (Ctrl+P)">
                 <Printer className="h-4 w-4 mr-1" /> Imprimir
               </Button>
             </>
@@ -878,7 +890,7 @@ function SaleEditorInner() {
             <Button id="sale-save-btn" variant="outline" onClick={handleSave} disabled={saving}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
               Salvar
-              <kbd className="ml-2 text-[10px] font-mono bg-muted rounded px-1.5 py-0.5">Ctrl+S</kbd>
+              <kbd className="ml-2 text-[10px] font-mono bg-muted rounded px-1.5 py-0.5">F10</kbd>
             </Button>
           )}
 
@@ -888,10 +900,11 @@ function SaleEditorInner() {
               Aprovar orçamento
             </Button>
           )}
-          {status === "aprovado" && (
-            <Button onClick={handleInvoice} disabled={!!actioning} className="bg-teal-600 hover:bg-teal-700 text-white">
+          {(status === "aprovado" || status === "orcamento") && editable && (
+            <Button id="sale-invoice-btn" onClick={handleInvoice} disabled={!!actioning} className={`bg-teal-600 hover:bg-teal-700 text-white ${status === "orcamento" ? "hidden" : ""}`}>
               {actioning === "invoice" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle className="h-4 w-4 mr-1" />}
               Faturar
+              <kbd className="ml-2 text-[10px] font-mono bg-white/15 rounded px-1.5 py-0.5">F9</kbd>
             </Button>
           )}
           {status === "faturado" && (
@@ -916,8 +929,8 @@ function SaleEditorInner() {
       {/* ============== CLIENTE / VENDEDOR / DATAS ============== */}
       <div className="rounded-lg border bg-card p-4">
         <div className="grid grid-cols-1 md:grid-cols-[2fr_1.2fr_1fr_1fr] gap-3">
-          <div>
-            <Label>Cliente *</Label>
+          <div id="sale-customer">
+            <Label>Cliente * <kbd className="ml-1 rounded bg-muted px-1 font-mono text-[10px] font-normal text-muted-foreground">F3</kbd></Label>
             <CustomerCombobox
               value={customerId}
               onChange={(id) => setCustomerId(id)}
@@ -1063,7 +1076,7 @@ function SaleEditorInner() {
                   <div className="flex flex-wrap justify-center gap-2">
                     <Button id="sale-addparcel-btn" size="sm" onClick={addPayment}>
                       <Plus className="h-3.5 w-3.5 mr-1.5" /> Adicionar pagamento
-                      <kbd className="ml-2 text-[10px] font-mono bg-white/15 rounded px-1.5 py-0.5">F3</kbd>
+                      <kbd className="ml-2 text-[10px] font-mono bg-white/15 rounded px-1.5 py-0.5">F8</kbd>
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => { setInstallMethod("boleto"); setInstallDialogOpen(true); }}>
                       <CreditCard className="h-3.5 w-3.5 mr-1.5" /> Parcelar (boleto, carnê, cartão)
@@ -1200,7 +1213,7 @@ function SaleEditorInner() {
                 </Button>
                 <Button id="sale-addparcel-btn" variant="ghost" size="sm" onClick={addPayment}>
                   <Plus className="h-3.5 w-3.5 mr-1.5" /> Adicionar parcela
-                  <kbd className="ml-2 text-[10px] font-mono bg-muted rounded px-1.5 py-0.5">F3</kbd>
+                  <kbd className="ml-2 text-[10px] font-mono bg-muted rounded px-1.5 py-0.5">F8</kbd>
                 </Button>
               </div>
             )}
@@ -1231,7 +1244,10 @@ function SaleEditorInner() {
           </div>
           <div className="flex justify-between text-sm items-center">
             <span className="text-muted-foreground">Desconto geral</span>
-            <MoneyInput value={discount} onChange={setDiscount} disabled={!editable} className="h-7 w-28 text-right font-mono" />
+            <span id="sale-discount" className="flex items-center gap-1.5">
+              <kbd className="rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">F7</kbd>
+              <MoneyInput value={discount} onChange={setDiscount} disabled={!editable} className="h-7 w-28 text-right font-mono" />
+            </span>
           </div>
           <div className="flex justify-between text-sm items-center">
             <span className="text-muted-foreground">Frete</span>
@@ -1243,6 +1259,15 @@ function SaleEditorInner() {
           </div>
         </div>
       </div>
+
+      {editable && (
+        <div className="hidden lg:flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border bg-card px-3 py-2 text-[11px] text-muted-foreground">
+          <span className="font-semibold text-foreground/70">Teclas:</span>
+          {[["F2", "item"], ["F3", "cliente"], ["F7", "desconto"], ["F8", "pagamento"], ["F9", "faturar"], ["F10", "salvar"], ["Ctrl+P", "imprimir"], ["F1", "ajuda"]].map(([k, l]) => (
+            <span key={k}><kbd className="rounded bg-muted px-1 font-mono">{k}</kbd> {l}</span>
+          ))}
+        </div>
+      )}
 
       <AddItemDialog open={pickerOpen} onOpenChange={setPickerOpen} onPick={pickItem} />
 

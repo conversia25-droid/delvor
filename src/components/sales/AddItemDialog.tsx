@@ -114,8 +114,8 @@ export default function AddItemDialog({ open, onOpenChange, onPick }: AddItemDia
 
         <Tabs value={tab} onValueChange={(v: any) => switchTab(v)} className="flex-1 flex flex-col min-h-0">
           <TabsList className="grid grid-cols-2">
-            <TabsTrigger value="product" title="Alt + 1"><Package className="h-4 w-4 mr-1" /> Produtos</TabsTrigger>
-            <TabsTrigger value="service" title="Alt + 2"><Tags className="h-4 w-4 mr-1" /> Serviços</TabsTrigger>
+            <TabsTrigger value="product" title="Alt + 1"><Package className="h-4 w-4 mr-1" /> Produtos <kbd className="ml-1.5 font-mono text-[9px] opacity-60">Alt+1</kbd></TabsTrigger>
+            <TabsTrigger value="service" title="Alt + 2"><Tags className="h-4 w-4 mr-1" /> Serviços <kbd className="ml-1.5 font-mono text-[9px] opacity-60">Alt+2</kbd></TabsTrigger>
           </TabsList>
 
           <div className="flex items-center gap-2 mt-3">

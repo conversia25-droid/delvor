@@ -137,20 +137,31 @@ export default function QuickSaleTab({ onSold }: Props) {
     setTimeout(() => searchRef.current?.focus(), 100);
   }
 
-  /* ─────── ATALHO GLOBAL F2 (finalizar / concluir) ─────── */
+  /* ─────── TECLAS (mesmo mapa da venda completa) ───────
+     F2 buscar produto · F7 desconto · F8 forma de pagamento (no pagamento)
+     F9 finalizar / concluir (F2 no pagamento também conclui, como antes) */
   // Ref sempre com o estado atual — evita closure velha no listener.
   const hotkeyRef = useRef({ checkoutOpen: false, cartLen: 0 });
   hotkeyRef.current = { checkoutOpen, cartLen: cart.length };
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "F2") {
+      const { checkoutOpen, cartLen } = hotkeyRef.current;
+      if (e.key === "F9" || (e.key === "F2" && checkoutOpen)) {
         e.preventDefault();
-        if (hotkeyRef.current.checkoutOpen) {
-          document.getElementById("pdv-concluir")?.click();
-        } else if (hotkeyRef.current.cartLen > 0) {
-          document.getElementById("pdv-finalizar")?.click();
-        }
+        if (checkoutOpen) document.getElementById("pdv-concluir")?.click();
+        else if (cartLen > 0) document.getElementById("pdv-finalizar")?.click();
+      } else if (e.key === "F2") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      } else if (e.key === "F7" && !checkoutOpen) {
+        e.preventDefault();
+        const el = document.querySelector<HTMLInputElement>("#pdv-discount input");
+        el?.focus(); el?.select();
+      } else if (e.key === "F8" && checkoutOpen) {
+        e.preventDefault();
+        document.getElementById("pdv-addpay")?.click();
       }
     }
     window.addEventListener("keydown", onKey);
@@ -638,7 +649,8 @@ export default function QuickSaleTab({ onSold }: Props) {
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-muted-foreground">Desconto</span>
-            <div className="flex items-center gap-1">
+            <div id="pdv-discount" className="flex items-center gap-1">
+              <kbd className="rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">F7</kbd>
               <span className="text-[10px] text-muted-foreground">R$</span>
               <MoneyInput
                 value={discount}
@@ -658,7 +670,7 @@ export default function QuickSaleTab({ onSold }: Props) {
             disabled={cart.length === 0}
           >
             <CheckCircle2 className="h-5 w-5 mr-2" /> Finalizar venda
-            <kbd className="ml-2 text-[10px] font-mono bg-white/15 rounded px-1.5 py-0.5">F2</kbd>
+            <kbd className="ml-2 text-[10px] font-mono bg-white/15 rounded px-1.5 py-0.5">F9</kbd>
           </Button>
         </div>
       </div>
@@ -668,7 +680,11 @@ export default function QuickSaleTab({ onSold }: Props) {
         <span className="font-semibold text-foreground/70">Atalhos:</span>
         <span><kbd className="font-mono bg-muted px-1 rounded">↑↓</kbd> navegar resultados</span>
         <span><kbd className="font-mono bg-muted px-1 rounded">Enter</kbd> adicionar ao carrinho</span>
-        <span><kbd className="font-mono bg-muted px-1 rounded">F2</kbd> finalizar / concluir</span>
+        <span><kbd className="font-mono bg-muted px-1 rounded">F2</kbd> buscar produto</span>
+        <span><kbd className="font-mono bg-muted px-1 rounded">F7</kbd> desconto</span>
+        <span><kbd className="font-mono bg-muted px-1 rounded">F8</kbd> forma de pagamento</span>
+        <span><kbd className="font-mono bg-muted px-1 rounded">F9</kbd> finalizar / concluir</span>
+        <span><kbd className="font-mono bg-muted px-1 rounded">F1</kbd> ajuda</span>
         <span><kbd className="font-mono bg-muted px-1 rounded">Esc</kbd> limpar busca / fechar</span>
       </div>
 
@@ -699,7 +715,7 @@ export default function QuickSaleTab({ onSold }: Props) {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label className="text-xs">Formas de pagamento</Label>
-                <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={addPayment}>
+                <Button id="pdv-addpay" size="sm" variant="ghost" className="h-6 text-xs" onClick={addPayment} title="F8">
                   <Plus className="h-3 w-3 mr-1" /> Adicionar
                 </Button>
               </div>
@@ -793,7 +809,7 @@ export default function QuickSaleTab({ onSold }: Props) {
             <Button id="pdv-concluir" onClick={finishSale} disabled={finishing || remaining > 0.01}>
               {finishing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
               Concluir venda
-              <kbd className="ml-2 text-[10px] font-mono bg-white/15 rounded px-1.5 py-0.5">F2</kbd>
+              <kbd className="ml-2 text-[10px] font-mono bg-white/15 rounded px-1.5 py-0.5">F9</kbd>
             </Button>
           </DialogFooter>
         </DialogContent>

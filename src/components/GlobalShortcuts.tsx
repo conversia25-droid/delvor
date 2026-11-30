@@ -29,14 +29,22 @@ export const NAV_SHORTCUTS: Nav[] = [
 
 const OTHER_SHORTCUTS: { key: string; label: string }[] = [
   { key: "/  ou  Ctrl + K", label: "Ir para a busca da tela" },
-  { key: "?", label: "Mostrar esta lista" },
+  { key: "F1  ou  ?", label: "Mostrar esta lista" },
   { key: "Esc", label: "Fechar janela / limpar busca" },
-  { key: "F2", label: "Venda: adicionar item · PDV: finalizar / concluir" },
-  { key: "F3", label: "Venda: adicionar pagamento" },
-  { key: "Ctrl + S", label: "Venda: salvar" },
   { key: "F4 · F6", label: "PDV: venda rápida · venda completa" },
   { key: "Alt + 1 · Alt + 2", label: "Adicionar item: Produtos · Serviços" },
   { key: "↑ ↓ e Enter", label: "Adicionar item: escolher da lista" },
+];
+
+/* Venda (completa e rápida): mesmo mapa, como PDV de mercado. */
+const SALE_SHORTCUTS: { key: string; label: string }[] = [
+  { key: "F2", label: "Adicionar item / buscar produto" },
+  { key: "F3", label: "Cliente" },
+  { key: "F7", label: "Desconto" },
+  { key: "F8", label: "Forma de pagamento" },
+  { key: "F9", label: "Faturar / finalizar" },
+  { key: "F10", label: "Salvar (ou Ctrl + S)" },
+  { key: "Ctrl + P", label: "Imprimir" },
 ];
 
 const isTyping = (el: Element | null) =>
@@ -86,6 +94,11 @@ export default function GlobalShortcuts() {
         if (focusPageSearch(true)) e.preventDefault();
         return;
       }
+      if (e.key === "F1") {
+        e.preventDefault();
+        if (!dialogOpen()) setHelpOpen(true);
+        return;
+      }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "/" && !dialogOpen()) {
         if (focusPageSearch(true)) e.preventDefault();
@@ -100,10 +113,10 @@ export default function GlobalShortcuts() {
 
   return (
     <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Keyboard className="h-5 w-5 text-primary" /> Atalhos de teclado</DialogTitle>
-          <DialogDescription>Funcionam no computador. Aperte ? a qualquer momento para ver esta lista.</DialogDescription>
+          <DialogDescription>Funcionam no computador. Aperte F1 (ou ?) a qualquer momento para ver esta lista.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <section>
@@ -113,6 +126,17 @@ export default function GlobalShortcuts() {
                 <li key={n.code} className="flex items-center justify-between gap-3">
                   <span>{n.label}</span>
                   <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">{n.key}</kbd>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="sm:col-span-2">
+            <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Na venda (completa e rápida)</h3>
+            <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+              {SALE_SHORTCUTS.map((o) => (
+                <li key={o.key} className="flex flex-col">
+                  <kbd className="w-fit rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">{o.key}</kbd>
+                  <span className="text-xs text-muted-foreground">{o.label}</span>
                 </li>
               ))}
             </ul>
