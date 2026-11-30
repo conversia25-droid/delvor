@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Package, Tags, Search, Plus } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -48,11 +48,42 @@ export default function AddItemDialog({ open, onOpenChange, onPick }: AddItemDia
   const [products, setProducts] = useState<Product[]>([]);
   const [services, setServices] = useState<ServiceCatalogItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hi, setHi] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
   }, [open]);
+
+  // Trocou de aba (clique ou Alt+1/Alt+2): cursor volta pra busca e o destaque pro topo.
+  function switchTab(t: "product" | "service") {
+    setTab(t);
+    setHi(0);
+    requestAnimationFrame(() => searchRef.current?.focus());
+  }
+  useEffect(() => { setHi(0); }, [query, tab]);
+
+  function onSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    const list: any[] = tab === "product" ? products : services;
+    if (e.altKey && (e.key === "1" || e.key === "2")) {
+      e.preventDefault();
+      switchTab(e.key === "1" ? "product" : "service");
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHi((h) => Math.min(h + 1, Math.max(0, list.length - 1)));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHi((h) => Math.max(0, h - 1));
+    } else if (e.key === "Enter" && list[hi]) {
+      e.preventDefault();
+      onPick(tab === "product" ? { kind: "product", product: list[hi] } : { kind: "service", service: list[hi] });
+      onOpenChange(false);
+    }
+  }
+  useEffect(() => {
+    document.querySelector(`[data-item-row="${hi}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [hi]);
 
   useEffect(() => {
     if (!open || !companyId) return;
@@ -81,19 +112,21 @@ export default function AddItemDialog({ open, onOpenChange, onPick }: AddItemDia
           <DialogDescription>Escolha um produto do estoque ou um serviço do catálogo.</DialogDescription>
         </DialogHeader>
 
-        <Tabs value={tab} onValueChange={(v: any) => setTab(v)} className="flex-1 flex flex-col min-h-0">
+        <Tabs value={tab} onValueChange={(v: any) => switchTab(v)} className="flex-1 flex flex-col min-h-0">
           <TabsList className="grid grid-cols-2">
-            <TabsTrigger value="product"><Package className="h-4 w-4 mr-1" /> Produtos</TabsTrigger>
-            <TabsTrigger value="service"><Tags className="h-4 w-4 mr-1" /> Serviços</TabsTrigger>
+            <TabsTrigger value="product" title="Alt + 1"><Package className="h-4 w-4 mr-1" /> Produtos</TabsTrigger>
+            <TabsTrigger value="service" title="Alt + 2"><Tags className="h-4 w-4 mr-1" /> Serviços</TabsTrigger>
           </TabsList>
 
           <div className="flex items-center gap-2 mt-3">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                ref={searchRef}
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={onSearchKey}
                 placeholder={tab === "product" ? "Buscar por nome, SKU, marca..." : "Buscar por nome, código..."}
                 className="pl-9"
               />
@@ -118,14 +151,16 @@ export default function AddItemDialog({ open, onOpenChange, onPick }: AddItemDia
               <div className="p-4 text-sm text-muted-foreground text-center">Nenhum produto encontrado.</div>
             )}
             <div className="divide-y">
-              {products.map((p) => {
+              {products.map((p, idx) => {
                 const lowStock = p.stock_min != null && p.stock_qty < p.stock_min;
                 return (
                   <button
                     key={p.id}
                     type="button"
+                    data-item-row={tab === "product" ? idx : undefined}
                     onClick={() => { onPick({ kind: "product", product: p }); onOpenChange(false); }}
-                    className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left"
+                    onMouseEnter={() => setHi(idx)}
+                    className={`w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left ${tab === "product" && idx === hi ? "bg-muted/60" : ""}`}
                   >
                     {p.image_url ? (
                       <img src={p.image_url} alt="" className="h-10 w-10 rounded object-cover ring-1 ring-border shrink-0" />
@@ -160,12 +195,14 @@ export default function AddItemDialog({ open, onOpenChange, onPick }: AddItemDia
               <div className="p-4 text-sm text-muted-foreground text-center">Nenhum serviço encontrado.</div>
             )}
             <div className="divide-y">
-              {services.map((s) => (
+              {services.map((s, idx) => (
                 <button
                   key={s.id}
                   type="button"
+                  data-item-row={tab === "service" ? idx : undefined}
                   onClick={() => { onPick({ kind: "service", service: s }); onOpenChange(false); }}
-                  className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left"
+                  onMouseEnter={() => setHi(idx)}
+                  className={`w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left ${tab === "service" && idx === hi ? "bg-muted/60" : ""}`}
                 >
                   <div className="h-10 w-10 rounded bg-emerald-500/10 ring-1 ring-emerald-500/30 flex items-center justify-center shrink-0">
                     <Tags className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />

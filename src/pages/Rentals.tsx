@@ -137,7 +137,7 @@ export default function Rentals() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[260px] max-w-xl">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por número, cliente..." className="pl-9" />
+          <Input data-page-search value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por número, cliente..." className="pl-9" />
         </div>
         <Select value={filterStatus} onValueChange={(v: any) => setFilterStatus(v)}>
           <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>

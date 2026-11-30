@@ -932,7 +932,7 @@ export default function Receber() {
         </Button>
         <div className="relative ml-auto w-full sm:w-64">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
-          <Input id="recv-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cliente, nº da venda ou linha" className="h-8 pl-8 text-sm" />
+          <Input data-page-search id="recv-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cliente, nº da venda ou linha" className="h-8 pl-8 text-sm" />
         </div>
       </div>
 

@@ -28,6 +28,7 @@ import { OnboardingProvider, useOnboarding } from "@/contexts/OnboardingContext"
 import { SubscriptionProvider } from "@/contexts/SubscriptionContext";
 import OnboardingOverlay from "@/components/OnboardingOverlay";
 import TrialBanner from "@/components/TrialBanner";
+import GlobalShortcuts from "@/components/GlobalShortcuts";
 
 /* =========================
    LAZY PAGES
@@ -126,6 +127,7 @@ function ProtectedLayout({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <MobileBottomNav />
       <TrialBanner />
+      <GlobalShortcuts />
       <main className={`md:ml-16 ${sidebarCollapsed ? "" : "lg:ml-64"} ${onboardingSidebarVisible ? "lg:mr-72" : ""} min-h-screen pb-14 md:pb-0 bg-background flex flex-col transition-[margin] duration-200`}>
         <div className="flex-1 w-full">
           <div className={`mx-auto w-full ${isFullWidth ? "" : "max-w-[1600px]"} p-4 sm:p-6 lg:p-8`}>
