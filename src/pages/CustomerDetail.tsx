@@ -48,6 +48,9 @@ import {
   formatPhone,
 } from "@/lib/formatters";
 import EquipmentFormDialog from "@/components/service-orders/EquipmentFormDialog";
+import CustomerAddressesDialog from "@/components/customers/CustomerAddressesDialog";
+import { customerAddress, mapsLink } from "@/lib/delivery";
+import { addressHint, listCustomerAddresses, type CustomerAddress } from "@/lib/customerAddresses";
 
 export default function CustomerDetail() {
   const { id } = useParams<{ id: string }>();
@@ -62,8 +65,19 @@ export default function CustomerDetail() {
   const [loading, setLoading] = useState(true);
   const [equipmentDialog, setEquipmentDialog] = useState<{ open: boolean; eq: CustomerEquipment | null }>({ open: false, eq: null });
 
+  // Outros endereços (migration 77). null = banco sem a tabela: a tela fica como antes.
+  const [addresses, setAddresses] = useState<CustomerAddress[] | null>(null);
+  const [addrDialog, setAddrDialog] = useState(false);
+
+  async function loadAddresses() {
+    if (!id) return;
+    const r = await listCustomerAddresses(id);
+    setAddresses(r.error ? null : r.data);
+  }
+
   async function load() {
     if (!id) return;
+    loadAddresses();
     setLoading(true);
     const [cr, er, sr, sar] = await Promise.all([
       supabase.from("customers" as any).select("*").eq("id", id).maybeSingle(),
@@ -225,9 +239,36 @@ export default function CustomerDetail() {
               <div>{customer.source || "—"}</div>
             </div>
             <div className="md:col-span-2">
-              <div className="text-xs text-muted-foreground mb-1">Endereço</div>
+              <div className="text-xs text-muted-foreground mb-1">{addresses?.length ? "Endereço principal" : "Endereço"}</div>
               <div>{fullAddr || "—"}</div>
             </div>
+            {addresses && (
+              <div className="md:col-span-2">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">Outros endereços{addresses.length ? ` (${addresses.length})` : ""}</span>
+                  <Button variant="outline" size="sm" onClick={() => setAddrDialog(true)}>
+                    {addresses.length ? <><Pencil className="h-3.5 w-3.5 mr-1" /> Editar endereços</> : <><Plus className="h-3.5 w-3.5 mr-1" /> Adicionar endereço</>}
+                  </Button>
+                </div>
+                {addresses.length > 0 && (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {addresses.map((a) => {
+                      const line = customerAddress(a);
+                      const hint = addressHint(a);
+                      return (
+                        <div key={a.key} className="rounded-md border px-3 py-2 text-sm">
+                          <div className="font-medium">{a.label}</div>
+                          <a href={mapsLink(line)} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary hover:underline">
+                            {line}{a.zipcode ? ` — CEP ${formatCep(a.zipcode)}` : ""}
+                          </a>
+                          {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
             {customer.notes && (
               <div className="md:col-span-2">
                 <div className="text-xs text-muted-foreground mb-1">Observações</div>
@@ -350,6 +391,15 @@ export default function CustomerDetail() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <CustomerAddressesDialog
+        open={addrDialog}
+        onOpenChange={setAddrDialog}
+        customerId={customer.id}
+        customerName={customer.name}
+        addresses={addresses || []}
+        onSaved={loadAddresses}
+      />
 
       <EquipmentFormDialog
         open={equipmentDialog.open}

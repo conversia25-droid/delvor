@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Plus,
   Search,
@@ -23,6 +23,8 @@ import { ensureLeadFromCustomer } from "@/lib/leads";
 import MiniBars from "@/components/charts/MiniBars";
 import { lookupCnpj, CNPJ_ERROR_MESSAGES } from "@/lib/cnpjLookup";
 import PhoneInput from "@/components/PhoneInput";
+import CustomerAddressesEditor from "@/components/customers/CustomerAddressesEditor";
+import { customerAddressesAvailable, listCustomerAddresses, syncCustomerAddresses, type CustomerAddress } from "@/lib/customerAddresses";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -170,6 +172,12 @@ export default function Customers() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [cnpjLoading, setCnpjLoading] = useState(false);
+  // Outros endereços (migration 77). `addrReady` falso = banco sem a tabela ou ainda carregando: some da tela.
+  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
+  const [addrOriginal, setAddrOriginal] = useState<CustomerAddress[]>([]);
+  const [addrReady, setAddrReady] = useState(false);
+  const addrFor = useRef(0);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [confirmDelete, setConfirmDelete] = useState<Customer | null>(null);
   // Quando o DELETE bate no FK (cliente tem vendas/OS), abro esse dialog
@@ -293,15 +301,41 @@ export default function Customers() {
   }, [items, search, filterType]);
 
   /* ============== HANDLERS ============== */
+  async function loadAddresses(customerId: string | null) {
+    const turn = ++addrFor.current;
+    setAddresses([]); setAddrOriginal([]); setAddrReady(false);
+    if (!customerId) {
+      const ok = await customerAddressesAvailable();
+      if (addrFor.current === turn) setAddrReady(ok);
+      return;
+    }
+    const r = await listCustomerAddresses(customerId);
+    if (addrFor.current !== turn || r.error) return;
+    setAddresses(r.data); setAddrOriginal(r.data); setAddrReady(true);
+  }
+
   function openNew() {
     setForm(EMPTY_FORM);
+    loadAddresses(null);
     setDialogOpen(true);
   }
 
   function openEdit(c: Customer) {
     setForm(customerToForm(c));
+    loadAddresses(c.id);
     setDialogOpen(true);
   }
+
+  // "Editar" da ficha do cliente chega aqui com ?edit=<id>.
+  useEffect(() => {
+    const editId = searchParams.get("edit");
+    if (!editId || loading || items.length === 0) return;
+    setSearchParams((p) => { p.delete("edit"); return p; }, { replace: true });
+    const c = items.find((i) => i.id === editId);
+    if (c) openEdit(c);
+    else supabase.from("customers" as any).select("*").eq("id", editId).maybeSingle()
+      .then(({ data }) => { if (data) openEdit(data as any); });
+  }, [searchParams, loading, items]);
 
   async function handleCepBlur() {
     const found = await fetchAddressByCep(form.zipcode);
@@ -362,6 +396,11 @@ export default function Customers() {
       resp = await supabase.from("customers" as any).insert(payload).select("id").single();
     }
 
+    const customerId = form.id || (resp.data as any)?.id;
+    const addrError = !resp.error && addrReady && customerId
+      ? await syncCustomerAddresses(companyId, customerId, addresses, addrOriginal)
+      : null;
+
     setSaving(false);
     if (resp.error) {
       toast({
@@ -371,7 +410,12 @@ export default function Customers() {
       });
       return;
     }
-    toast({ title: form.id ? "Cliente atualizado" : "Cliente cadastrado" });
+    if (addrError) {
+      toast({ title: "Cliente salvo, mas os outros endereços não", description: addrError, variant: "destructive" });
+      if (form.id) return; // a janela continua aberta para tentar de novo
+    } else {
+      toast({ title: form.id ? "Cliente atualizado" : "Cliente cadastrado" });
+    }
     setDialogOpen(false);
     // Cliente novo: já abre a ficha dele.
     const newId = !form.id ? (resp.data as any)?.id : null;
@@ -668,6 +712,8 @@ export default function Customers() {
                     />
                   </div>
                 </div>
+
+                {addrReady && <CustomerAddressesEditor value={addresses} onChange={setAddresses} />}
 
                 {/* Origem + Notas */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

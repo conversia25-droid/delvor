@@ -44,6 +44,7 @@ import {
   listCouriers, listTasks, listUnsettled, mapsLink, saveCourier, settleCourier, updateTask,
   type Courier, type DeliveryTask, type TaskKind, type TaskStage,
 } from "@/lib/delivery";
+import AddressPicker from "@/components/customers/AddressPicker";
 
 const db = supabase as any;
 
@@ -1583,7 +1584,7 @@ function FinishDialog({ task, onClose, onDone }: { task: DeliveryTask | null; on
 /* ---------- nova entrega / coleta ---------- */
 type NewTaskInit = { origin: "venda" | "os"; id: string; kind: TaskKind };
 type Source = {
-  origin: "venda" | "os"; id: string; label: string; customerName: string | null; phone: string | null;
+  origin: "venda" | "os"; id: string; label: string; customerId: string | null; customerName: string | null; phone: string | null;
   customerAddr: string; deliveryAddr: string | null; pickupAddr: string | null; pending: number; status: string | null;
 };
 
@@ -1606,7 +1607,7 @@ async function fetchSource(companyId: string, origin: "venda" | "os", by: { id?:
     ]);
     const pending = ((pays?.data as any[]) || []).reduce((t, p) => t + Number(p.amount || 0), 0);
     return {
-      origin, id: s.id, label: `Venda ${pad6(s.number)}`, customerName: c?.name ?? null, phone: c?.whatsapp || c?.phone || null,
+      origin, id: s.id, label: `Venda ${pad6(s.number)}`, customerId: s.customer_id ?? null, customerName: c?.name ?? null, phone: c?.whatsapp || c?.phone || null,
       customerAddr: customerAddress(c), deliveryAddr: null, pickupAddr: null, pending, status: s.status ?? null,
     };
   }
@@ -1616,7 +1617,7 @@ async function fetchSource(companyId: string, origin: "venda" | "os", by: { id?:
   if (!o) return null;
   const c = await customer(o.customer_id);
   return {
-    origin, id: o.id, label: `OS ${pad6(o.number)}`, customerName: c?.name ?? null, phone: c?.whatsapp || c?.phone || null,
+    origin, id: o.id, label: `OS ${pad6(o.number)}`, customerId: o.customer_id ?? null, customerName: c?.name ?? null, phone: c?.whatsapp || c?.phone || null,
     customerAddr: customerAddress(c), deliveryAddr: o.delivery_address || null, pickupAddr: o.pickup_address || null,
     pending: 0, status: o.status ?? null,
   };
@@ -1641,6 +1642,7 @@ function NewTaskDialog({
   const [notFound, setNotFound] = useState(false);
   const [address, setAddress] = useState("");
   const [addrEdited, setAddrEdited] = useState(false);
+  const [addrHint, setAddrHint] = useState(""); // contato/referência do endereço escolhido
   const [due, setDue] = useState(localISODate());
   const [collect, setCollect] = useState(0);
   const [notes, setNotes] = useState("");
@@ -1651,7 +1653,7 @@ function NewTaskDialog({
     setSource(s);
     setNumber(s.label.replace(/\D/g, "").replace(/^0+/, ""));
     setAddress(sourceAddress(s, k));
-    setAddrEdited(false);
+    setAddrEdited(false); setAddrHint("");
     setCollect(s.origin === "venda" ? s.pending : 0);
   }
 
@@ -1661,7 +1663,7 @@ function NewTaskDialog({
     setKind(init?.kind || "entrega");
     setOrigin(init?.origin || "venda");
     setNumber(""); setSource(null); setNotFound(false);
-    setAddress(""); setAddrEdited(false);
+    setAddress(""); setAddrEdited(false); setAddrHint("");
     setDue(localISODate()); setCollect(0); setNotes(""); setReady(false); setSaving(false);
     if (init) {
       let alive = true;
@@ -1687,12 +1689,12 @@ function NewTaskDialog({
 
   function changeKind(k: TaskKind) {
     setKind(k);
-    if (k === "coleta" && origin === "venda") { setOrigin("os"); setSource(null); setNumber(""); setAddress(""); setNotFound(false); return; }
+    if (k === "coleta" && origin === "venda") { setOrigin("os"); setSource(null); setNumber(""); setAddress(""); setAddrHint(""); setNotFound(false); return; }
     if (source && !addrEdited) setAddress(sourceAddress(source, k));
   }
   function changeOrigin(o: "venda" | "os") {
     if (o === origin) return;
-    setOrigin(o); setSource(null); setNumber(""); setAddress(""); setAddrEdited(false); setNotFound(false); setCollect(0);
+    setOrigin(o); setSource(null); setNumber(""); setAddress(""); setAddrEdited(false); setAddrHint(""); setNotFound(false); setCollect(0);
   }
 
   const duplicate = source && openTasks.find((t) => t.kind === kind && (t.sale_id === source.id || t.service_order_id === source.id));
@@ -1707,7 +1709,7 @@ function NewTaskDialog({
       serviceOrderId: source.origin === "os" ? source.id : null,
       stage, dueDate: due || null,
       collectAmount: kind === "entrega" ? collect : 0,
-      address: address.trim() || null, notes: notes.trim() || null,
+      address: address.trim() || null, addressNotes: addrHint || null, notes: notes.trim() || null,
     });
     setSaving(false);
     if (r.error) { toast({ title: "Não foi possível criar", description: r.error, variant: "destructive" }); return; }
@@ -1779,6 +1781,9 @@ function NewTaskDialog({
             <Label htmlFor="nt-addr" className="text-xs">Endereço</Label>
             <Textarea id="nt-addr" rows={2} value={address} onChange={(e) => { setAddress(e.target.value); setAddrEdited(true); }}
               placeholder={source ? "Cliente sem endereço no cadastro: digite aqui" : "Busque a venda/OS para puxar do cadastro"} />
+            <AddressPicker customerId={source?.customerId} current={address} min={2}
+              onPick={(o) => { setAddress(o.line); setAddrHint(o.hint || ""); setAddrEdited(true); }} />
+            {addrHint && <p className="text-xs text-muted-foreground">{addrHint}</p>}
             {source && address.trim() && (
               <a href={mapsLink(address)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
                 <MapPin className="h-3 w-3" /> Conferir no mapa

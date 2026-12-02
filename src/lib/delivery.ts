@@ -123,7 +123,7 @@ export function customerAddress(c: any): string {
 /** Cria a tarefa a partir de uma venda ou OS (puxa cliente, telefone, endereço e valor a cobrar). */
 export async function createTaskFrom(opts: {
   companyId: string; kind: TaskKind; saleId?: string | null; serviceOrderId?: string | null;
-  stage?: TaskStage; dueDate?: string | null; collectAmount?: number | null; address?: string | null; notes?: string | null;
+  stage?: TaskStage; dueDate?: string | null; collectAmount?: number | null; address?: string | null; addressNotes?: string | null; notes?: string | null;
 }): Promise<{ id: string | null; error: string | null }> {
   let customerId: string | null = null;
   let collect = opts.collectAmount ?? null;
@@ -147,7 +147,7 @@ export async function createTaskFrom(opts: {
     company_id: opts.companyId, kind: opts.kind,
     sale_id: opts.saleId || null, service_order_id: opts.serviceOrderId || null, customer_id: customerId,
     customer_name: c?.name ?? null, phone: c?.whatsapp || c?.phone || null,
-    address: opts.address || osAddress || customerAddress(c) || null,
+    address: opts.address || osAddress || customerAddress(c) || null, address_notes: opts.addressNotes || null,
     stage: opts.stage || (opts.kind === "coleta" ? "pronto" : "separar"),
     due_date: opts.dueDate || null, collect_amount: Math.max(0, collect ?? 0), notes: opts.notes || null,
   }).select("id").single();

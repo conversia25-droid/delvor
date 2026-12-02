@@ -36,6 +36,8 @@ import {
 } from "@/lib/formatters";
 import { lookupCnpj, CNPJ_ERROR_MESSAGES } from "@/lib/cnpjLookup";
 import PhoneInput from "@/components/PhoneInput";
+import CustomerAddressesEditor from "@/components/customers/CustomerAddressesEditor";
+import { customerAddressesAvailable, syncCustomerAddresses, type CustomerAddress } from "@/lib/customerAddresses";
 
 interface FullCustomerDialogProps {
   open: boolean;
@@ -101,9 +103,14 @@ export default function FullCustomerDialog({
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [cnpjLoading, setCnpjLoading] = useState(false);
+  // Outros endereços (migration 77); some da tela se o banco ainda não tem a tabela.
+  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
+  const [addrReady, setAddrReady] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setAddresses([]);
+    customerAddressesAvailable().then(setAddrReady);
     const wpp = (initialWhatsapp || "").replace(/\D/g, "");
     const local = wpp.length >= 12 && wpp.startsWith("55") ? wpp.slice(2) : wpp;
     setForm({ ...EMPTY_FORM, name: initialName || "", whatsapp: local ? maskPhone(local) : "" });
@@ -197,13 +204,17 @@ export default function FullCustomerDialog({
       .insert(payload)
       .select()
       .single();
+    const addrError = !error && data && addrReady
+      ? await syncCustomerAddresses(user.company_id, (data as any).id, addresses, [])
+      : null;
     setSaving(false);
 
     if (error || !data) {
       toast({ title: "Erro ao criar cliente", description: error?.message, variant: "destructive" });
       return;
     }
-    toast({ title: "Cliente cadastrado" });
+    if (addrError) toast({ title: "Cliente cadastrado, mas os outros endereços não", description: addrError, variant: "destructive" });
+    else toast({ title: "Cliente cadastrado" });
     // Entrega o cliente ao pai (combobox) ANTES de fechar o dialog —
     // se fechar primeiro, algumas versões do Radix desmontam a árvore
     // e as atualizações de estado não propagam até o botão do combobox.
@@ -406,6 +417,8 @@ export default function FullCustomerDialog({
               />
             </div>
           </div>
+
+          {addrReady && <CustomerAddressesEditor value={addresses} onChange={setAddresses} />}
 
           {/* Origem + Status */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -92,6 +92,7 @@ import { generateOsPdf } from "@/lib/osPdf";
 import { imageToDataUrl, loadCompanyHeader } from "@/lib/companyInfo";
 
 import CustomerCombobox from "@/components/sales/CustomerCombobox";
+import AddressPicker from "@/components/customers/AddressPicker";
 import AddItemDialog, { type PickedItem } from "@/components/sales/AddItemDialog";
 import EquipmentCombobox from "@/components/service-orders/EquipmentCombobox";
 import EquipmentFormDialog from "@/components/service-orders/EquipmentFormDialog";
@@ -985,6 +986,12 @@ export default function ServiceOrderEditor() {
               <div className="md:col-span-2">
                 <Label>Endereço de coleta/entrega</Label>
                 <Input value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} disabled={!editable} placeholder="Endereço completo..." />
+                <AddressPicker
+                  customerId={customerId}
+                  current={pickupAddress}
+                  disabled={!editable}
+                  onPick={(o) => setPickupAddress(o.hint ? `${o.line} (${o.hint})` : o.line)}
+                />
               </div>
             )}
             <div>
