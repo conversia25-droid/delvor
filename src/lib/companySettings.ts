@@ -17,6 +17,8 @@ export type CompanySettings = {
   notifyTechnician: boolean;
   /** WhatsApp ao motoqueiro ao atribuir entrega/coleta. */
   courierAlert: boolean;
+  /** OS só conclui com os itens obrigatórios do checklist marcados (migration 78). */
+  osChecklistRequired: boolean;
 };
 
 export const DEFAULT_SETTINGS: CompanySettings = {
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: CompanySettings = {
   osAutoNotifyDone: true,
   notifyTechnician: true,
   courierAlert: true,
+  osChecklistRequired: true,
 };
 
 let cache: { companyId: string; value: CompanySettings; at: number } | null = null;
@@ -42,6 +45,7 @@ export async function getCompanySettings(companyId: string, force = false): Prom
     osNotifyDefault: on(st.os_notify_default),
     osAutoNotifyDone: on(st.os_auto_notify_done),
     courierAlert: on(st.courier_whatsapp_alert),
+    osChecklistRequired: on(st.os_checklist_required),
   };
   cache = { companyId, value, at: Date.now() };
   return value;
@@ -57,6 +61,7 @@ export async function saveCompanySettings(companyId: string, s: CompanySettings)
       os_notify_default: s.osNotifyDefault,
       os_auto_notify_done: s.osAutoNotifyDone,
       courier_whatsapp_alert: s.courierAlert,
+      os_checklist_required: s.osChecklistRequired,
     },
   }).eq("id", companyId);
   if (error) {

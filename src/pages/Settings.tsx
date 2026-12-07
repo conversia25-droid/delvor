@@ -10,6 +10,7 @@ import AppearanceSettings from "@/components/settings/AppearanceSettings";
 import WhatsAppSettings from "@/components/settings/WhatsAppSettings";
 import BillingSettings from "@/components/settings/BillingSettings";
 import ActivationsSettings from "@/components/settings/ActivationsSettings";
+import ChecklistTemplatesSettings from "@/components/settings/ChecklistTemplatesSettings";
 
 type Tab = "profile" | "company" | "billing" | "whatsapp" | "ativacoes" | "appearance";
 
@@ -131,7 +132,12 @@ export default function Settings() {
         </TabsContent>
 
         <TabsContent value="ativacoes" className="mt-6">
-          {isAdminOrManager ? <ActivationsSettings /> : null}
+          {isAdminOrManager ? (
+            <div className="space-y-6">
+              <ActivationsSettings />
+              <ChecklistTemplatesSettings />
+            </div>
+          ) : null}
         </TabsContent>
 
         <TabsContent value="appearance" className="mt-6">

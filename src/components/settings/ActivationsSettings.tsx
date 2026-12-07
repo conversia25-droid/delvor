@@ -19,6 +19,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { key: "osNotifyDefault", title: "Deixar \"avisar o cliente\" já marcado ao mudar o status", desc: "Desligado, a caixa vem desmarcada e você marca só quando quiser avisar.", dependsOn: "notifyCustomerOs" },
       { key: "osAutoNotifyDone", title: "Avisar sozinho quando a OS fica Concluída ou Entregue", desc: "Desligado, nesses status também só avisa se você marcar a caixa.", dependsOn: "notifyCustomerOs" },
       { key: "notifyTechnician", title: "Avisar o técnico no WhatsApp quando ele recebe uma OS", desc: "Mensagem para o técnico na abertura ou transferência da OS." },
+      { key: "osChecklistRequired", title: "Só concluir a OS com o checklist completo", desc: "A OS não vai para Concluída, Entregue ou Faturada (nem vira venda) com item obrigatório do checklist sem marcar." },
     ],
   },
   {

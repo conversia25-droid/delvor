@@ -63,6 +63,8 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import ImageLightbox from "@/components/ImageLightbox";
 import MobileItemPickerSheet from "@/components/mobile/MobileItemPickerSheet";
+import OsChecklist from "@/components/service-orders/OsChecklist";
+import { isChecklistBlock, pendingMessage, pendingRequired } from "@/lib/osChecklist";
 
 import type {
   ServiceOrder,
@@ -308,7 +310,11 @@ export default function MobileOrderDetail() {
       .eq("id", os.id);
     setUpdatingStatus(false);
     if (error) {
-      toast({ title: "Erro ao atualizar", description: error.message, variant: "destructive" });
+      if (isChecklistBlock(error.message)) {
+        setStatusSheetOpen(false);
+        document.getElementById("os-checklist")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      toast({ title: isChecklistBlock(error.message) ? "Checklist incompleto" : "Erro ao atualizar", description: error.message, variant: "destructive" });
       return;
     }
     setOs({ ...os, status: target });
@@ -481,6 +487,15 @@ export default function MobileOrderDetail() {
   async function convertToSale() {
     if (!os || !user?.company_id || !os.customer_id) return;
     setConverting(true);
+    // Sem isso a venda seria criada e a OS ficaria aberta (o banco barra a OS, não a venda).
+    const missingCk = await pendingRequired(os.id, user.company_id);
+    if (missingCk.length) {
+      setConverting(false);
+      setConvertConfirmOpen(false);
+      document.getElementById("os-checklist")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      toast({ title: "Checklist incompleto", description: pendingMessage(missingCk), variant: "destructive" });
+      return;
+    }
 
     const osNumber = String(os.number ?? "").padStart(6, "0");
     const notesParts: string[] = [`Gerada a partir da OS #${osNumber}`];
@@ -532,10 +547,11 @@ export default function MobileOrderDetail() {
     }
 
     // Vincula e fecha a OS
-    await supabase.from("service_orders" as any).update({
+    const { error: linkErr } = await supabase.from("service_orders" as any).update({
       sale_id: saleId,
       status: "faturada",
     }).eq("id", os.id);
+    if (linkErr) toast({ title: "Venda criada, mas a OS não foi fechada", description: linkErr.message, variant: "destructive" });
 
     setOs({ ...os, status: "faturada" as OsStatus });
     setConvertConfirmOpen(false);
@@ -780,6 +796,17 @@ export default function MobileOrderDetail() {
             placeholder="O que foi feito pra resolver? Esta descrição vai sair no PDF da venda."
             className="min-h-[100px] text-sm"
             disabled={closed}
+          />
+        </section>
+
+        {/* CHECKLIST */}
+        <section id="os-checklist" className="scroll-mt-20 space-y-2">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Checklist</div>
+          <OsChecklist
+            osId={os.id}
+            companyId={user?.company_id}
+            equipmentCategory={equipment?.category}
+            editable={!closed}
           />
         </section>
 

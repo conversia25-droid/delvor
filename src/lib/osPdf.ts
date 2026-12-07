@@ -23,6 +23,8 @@ export interface OsPdfData {
   /** Fallback se company não vier. */
   companyName?: string;
   technicianName?: string;
+  /** Checklist de execução (migration 78). */
+  checklist?: { label: string; done: boolean; required?: boolean; note?: string | null }[];
   /**
    * Modo de saída:
    *  - "download" (default): faz `doc.save()` — abre download no navegador
@@ -58,6 +60,7 @@ export function generateOsPdf({
   companyLogoDataUrl,
   companyName,
   technicianName,
+  checklist,
   output = "download",
 }: OsPdfData): string | Blob | void {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -225,6 +228,25 @@ export function generateOsPdf({
   block("DEFEITO RELATADO", os.reported_issue);
   block("DIAGNÓSTICO TÉCNICO", os.diagnosis);
   block("SOLUÇÃO APLICADA", os.solution);
+
+  // ---------------- CHECKLIST ----------------
+  if (checklist && checklist.length > 0) {
+    const done = checklist.filter((c) => c.done).length;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.text(`CHECKLIST DE EXECUÇÃO (${done} de ${checklist.length})`, margin, y);
+    y += 2;
+    autoTable(doc, {
+      startY: y,
+      body: checklist.map((c) => [c.done ? "OK" : "—", c.note ? `${c.label}\nObs.: ${c.note}` : c.label]),
+      theme: "plain",
+      bodyStyles: { fontSize: 9, cellPadding: 1.2 },
+      columnStyles: { 0: { cellWidth: 10, halign: "center", fontStyle: "bold" }, 1: { cellWidth: "auto" } },
+      didParseCell: (d: any) => { if (d.column.index === 0 && d.cell.raw === "OK") d.cell.styles.textColor = [16, 130, 80]; },
+      margin: { left: margin, right: margin },
+    });
+    y = (doc as any).lastAutoTable.finalY + 5;
+  }
 
   // ---------------- ITENS ----------------
   if (items.length > 0) {

@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Boxes,
   ListChecks,
+  ClipboardCheck,
   History,
   Paperclip,
   XCircle,
@@ -98,6 +99,8 @@ import EquipmentCombobox from "@/components/service-orders/EquipmentCombobox";
 import EquipmentFormDialog from "@/components/service-orders/EquipmentFormDialog";
 import OsAttachments from "@/components/service-orders/OsAttachments";
 import OsHistory from "@/components/service-orders/OsHistory";
+import OsChecklist from "@/components/service-orders/OsChecklist";
+import { isChecklistBlock, listChecklist, pendingMessage, pendingRequired } from "@/lib/osChecklist";
 import OsStatusTransitionDialog from "@/components/service-orders/OsStatusTransitionDialog";
 import TransferOsDialog from "@/components/service-orders/TransferOsDialog";
 import { openWhatsApp, pickWhatsapp } from "@/lib/whatsapp";
@@ -170,6 +173,8 @@ export default function ServiceOrderEditor() {
   const [equipmentId, setEquipmentId] = useState<string | null>(null);
   const [equipment, setEquipment] = useState<CustomerEquipment | null>(null);
   const [equipmentRefresh, setEquipmentRefresh] = useState(0);
+  const [checklistProgress, setChecklistProgress] = useState<{ done: number; total: number; missingRequired: number } | null>(null);
+  const [tab, setTab] = useState("diagnostico");
   const [technicianId, setTechnicianId] = useState<string | null>(null);
   const [status, setStatus] = useState<OsStatus>("aberta");
   const [priority, setPriority] = useState<OsPriority>("normal");
@@ -481,6 +486,12 @@ export default function ServiceOrderEditor() {
       const { error } = await supabase.from("service_orders" as any).update(headerPayload).eq("id", osId!);
       if (error) {
         setSaving(false);
+        if (isChecklistBlock(error.message)) {
+          // Trava do banco: item obrigatório do checklist em aberto.
+          setTab("checklist");
+          toast({ title: "Checklist incompleto", description: error.message.replace(/^Checklist incompleto:\s*/i, "Falta marcar: ") + ".", variant: "destructive" });
+          return null;
+        }
         toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
         return null;
       }
@@ -603,6 +614,14 @@ export default function ServiceOrderEditor() {
     if (!user?.company_id || !customerId) return;
     const sid = await persist();
     if (!sid) return;
+    // Sem isso a venda seria criada e a OS ficaria aberta (o banco barra a OS, não a venda).
+    const missingCk = await pendingRequired(sid, user.company_id);
+    if (missingCk.length) {
+      setConfirmConvert(false);
+      setTab("checklist");
+      toast({ title: "Checklist incompleto", description: pendingMessage(missingCk), variant: "destructive" });
+      return;
+    }
 
     // Monta as observações da venda — só os SERVIÇOS EXECUTADOS, pra o cliente
     // ver no PDF impresso o que foi feito. Defeito relatado fica só na OS.
@@ -651,10 +670,11 @@ export default function ServiceOrderEditor() {
     }
 
     // Vincula a venda à OS e marca OS como faturada
-    await supabase.from("service_orders" as any).update({
+    const { error: linkErr } = await supabase.from("service_orders" as any).update({
       sale_id: (sale as any).id,
       status: "faturada",
     }).eq("id", sid);
+    if (linkErr) toast({ title: "Venda criada, mas a OS não foi fechada", description: linkErr.message, variant: "destructive" });
 
     setStatus("faturada");
     setConfirmConvert(false);
@@ -671,10 +691,11 @@ export default function ServiceOrderEditor() {
   async function handlePdf() {
     const oid = os?.id || (await persist());
     if (!oid || !user?.company_id) return;
-    const [or, ir, company] = await Promise.all([
+    const [or, ir, company, ck] = await Promise.all([
       supabase.from("service_orders" as any).select("*").eq("id", oid).single(),
       supabase.from("service_order_items" as any).select("*").eq("service_order_id", oid).order("position"),
       loadCompanyHeader(user.company_id),
+      listChecklist(oid),
     ]);
     if (or.error || !or.data) {
       toast({ title: "Erro ao carregar OS para PDF", variant: "destructive" });
@@ -691,6 +712,7 @@ export default function ServiceOrderEditor() {
       companyLogoDataUrl: logoData,
       companyName: user?.company_name || "Delvor",
       technicianName: techName,
+      checklist: ck.data,
     });
   }
 
@@ -948,9 +970,17 @@ export default function ServiceOrderEditor() {
       </div>
 
       {/* ================= TABS ================= */}
-      <Tabs defaultValue="diagnostico" className="w-full">
-        <TabsList className="grid grid-cols-2 sm:grid-cols-4 max-w-2xl">
+      <Tabs value={tab} onValueChange={setTab} className="w-full">
+        <TabsList className="grid h-auto grid-cols-2 sm:grid-cols-5 max-w-3xl">
           <TabsTrigger value="diagnostico"><Wrench className="h-3 w-3 mr-1" /> Defeito/Diagnóstico</TabsTrigger>
+          <TabsTrigger value="checklist">
+            <ClipboardCheck className="h-3 w-3 mr-1" /> Checklist
+            {checklistProgress && checklistProgress.total > 0 && (
+              <span className={`ml-1 text-[10px] font-semibold ${checklistProgress.missingRequired ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                {checklistProgress.done}/{checklistProgress.total}
+              </span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="itens"><ListChecks className="h-3 w-3 mr-1" /> Peças & Serviços</TabsTrigger>
           <TabsTrigger value="anexos"><Paperclip className="h-3 w-3 mr-1" /> Anexos</TabsTrigger>
           <TabsTrigger value="timeline"><History className="h-3 w-3 mr-1" /> Timeline</TabsTrigger>
@@ -1129,6 +1159,19 @@ export default function ServiceOrderEditor() {
               </span>
             </div>
           )}
+        </TabsContent>
+
+        {/* Checklist de execução */}
+        <TabsContent value="checklist" className="mt-4">
+          <div className="rounded-lg border bg-card p-4">
+            <OsChecklist
+              osId={os?.id || null}
+              companyId={user?.company_id}
+              equipmentCategory={equipment?.category}
+              editable={editable}
+              onProgress={setChecklistProgress}
+            />
+          </div>
         </TabsContent>
 
         {/* Anexos */}
