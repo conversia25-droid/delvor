@@ -108,3 +108,19 @@ export function pendingMessage(labels: string[]) {
   const head = labels.slice(0, 3).join(", ");
   return `Falta marcar: ${head}${labels.length > 3 ? ` e mais ${labels.length - 3}` : ""}.`;
 }
+
+/* ───────── Tipo da OS (migration 79): os modelos acima são os tipos ───────── */
+let typeColumn: boolean | null = null;
+/** O banco já tem service_orders.os_type_id? (sem a 79 a tela esconde o campo). */
+export async function osTypeAvailable(): Promise<boolean> {
+  if (typeColumn !== null) return typeColumn;
+  const { error } = await db.from("service_orders").select("os_type_id").limit(1);
+  typeColumn = !error;
+  return typeColumn;
+}
+
+/** Troca o tipo da OS já gravada: o banco tira os itens não marcados do tipo anterior e põe os do novo. */
+export async function setOsType(osId: string, typeId: string | null): Promise<string | null> {
+  const { error } = await db.from("service_orders").update({ os_type_id: typeId }).eq("id", osId);
+  return error ? error.message : null;
+}

@@ -1,4 +1,4 @@
-/* Configurações → Ativações: modelos de checklist da OS (migration 78).
+/* Configurações → Ativações: tipos de OS (Impressora, Notebook...) e o checklist de cada um (migrations 78/79).
    Idêntico nos dois repos. */
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ClipboardList, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -19,6 +19,7 @@ import { deleteTemplate, listTemplates, saveTemplate, type ChecklistTemplate, ty
 
 type Draft = Omit<ChecklistTemplate, "id" | "company_id"> & { id?: string };
 const EMPTY: Draft = { name: "", category: "", is_default: false, active: true, items: [{ label: "", required: true }] };
+const noun = (n: number) => `${n} ${n === 1 ? "item" : "itens"}`;
 
 export default function ChecklistTemplatesSettings() {
   const { user } = useAuth();
@@ -60,13 +61,12 @@ export default function ChecklistTemplatesSettings() {
 
   async function save() {
     if (!draft || !companyId) return;
-    if (!draft.name.trim()) { toast({ title: "Dê um nome ao modelo", variant: "destructive" }); return; }
-    if (!draft.items.some((x) => x.label.trim())) { toast({ title: "Inclua pelo menos um item", variant: "destructive" }); return; }
+    if (!draft.name.trim()) { toast({ title: "Dê um nome ao tipo", variant: "destructive" }); return; }
     setSaving(true);
     const error = await saveTemplate({ ...draft, company_id: companyId });
     setSaving(false);
     if (error) { toast({ title: "Não foi possível salvar", description: error, variant: "destructive" }); return; }
-    toast({ title: "Modelo salvo", description: "Vale para as próximas OS abertas." });
+    toast({ title: "Tipo de OS salvo", description: "O checklist novo vale para as próximas OS desse tipo." });
     setDraft(null);
     load();
   }
@@ -76,7 +76,7 @@ export default function ChecklistTemplatesSettings() {
     const error = await deleteTemplate(toDelete.id);
     setToDelete(null);
     if (error) { toast({ title: "Não foi possível excluir", description: error, variant: "destructive" }); return; }
-    toast({ title: "Modelo excluído", description: "As OS que já usaram continuam com os itens." });
+    toast({ title: "Tipo excluído", description: "As OS desse tipo ficam sem tipo e mantêm os itens." });
     load();
   }
 
@@ -84,12 +84,12 @@ export default function ChecklistTemplatesSettings() {
     <section className="max-w-2xl rounded-lg border bg-card">
       <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
         <div>
-          <h2 className="text-sm font-semibold">Checklist da OS</h2>
-          <p className="text-xs text-muted-foreground">O modelo da categoria do equipamento (ou o padrão) entra sozinho em cada OS nova.</p>
+          <h2 className="text-sm font-semibold">Tipos de OS e checklist</h2>
+          <p className="text-xs text-muted-foreground">Impressora, Notebook, Monitor... Ao escolher o tipo na OS, entra o checklist dele.</p>
         </div>
         {!missing && (
           <Button size="sm" onClick={() => setDraft({ ...EMPTY, items: [{ label: "", required: true }] })}>
-            <Plus className="mr-1 h-4 w-4" /> Novo modelo
+            <Plus className="mr-1 h-4 w-4" /> Novo tipo
           </Button>
         )}
       </div>
@@ -97,11 +97,11 @@ export default function ChecklistTemplatesSettings() {
       {loading ? (
         <div className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>
       ) : missing ? (
-        <p className="px-4 py-4 text-sm text-muted-foreground">Aplique a atualização do banco (migration 78) para criar modelos de checklist.</p>
+        <p className="px-4 py-4 text-sm text-muted-foreground">Aplique a atualização do banco (migrations 78 e 79) para criar os tipos de OS.</p>
       ) : list.length === 0 ? (
         <div className="px-4 py-6 text-center text-sm text-muted-foreground">
           <ClipboardList className="mx-auto mb-1 h-5 w-5" />
-          Nenhum modelo. Ex.: "Manutenção de impressora" com limpeza, teste de impressão, contador anotado.
+          Nenhum tipo ainda. Ex.: "Impressora" com limpeza, teste de impressão e contador anotado; "Notebook" com backup, teste de bateria...
         </div>
       ) : (
         <ul className="divide-y">
@@ -114,15 +114,14 @@ export default function ChecklistTemplatesSettings() {
                   {!t.active && <Badge variant="outline" className="text-[10px]">Desativado</Badge>}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {t.items.length} {t.items.length === 1 ? "item" : "itens"}
-                  {` · ${t.items.filter((x) => x.required).length} obrigatório(s)`}
-                  {t.category ? ` · equipamento: ${t.category}` : ""}
+                  {t.items.length ? `${noun(t.items.length)} no checklist · ${t.items.filter((x) => x.required).length} obrigatório(s)` : "sem checklist"}
+                  {t.category ? ` · escolhido sozinho p/ equipamento "${t.category}"` : ""}
                 </div>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDraft({ ...t, category: t.category || "", items: t.items.map((x) => ({ ...x })) })} aria-label="Editar modelo">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDraft({ ...t, category: t.category || "", items: t.items.map((x) => ({ ...x })) })} aria-label="Editar tipo">
                 <Pencil className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setToDelete(t)} aria-label="Excluir modelo">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setToDelete(t)} aria-label="Excluir tipo">
                 <Trash2 className="h-4 w-4" />
               </Button>
             </li>
@@ -133,27 +132,27 @@ export default function ChecklistTemplatesSettings() {
       <Dialog open={!!draft} onOpenChange={(o) => { if (!o) setDraft(null); }}>
         <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{draft?.id ? "Editar modelo" : "Novo modelo de checklist"}</DialogTitle>
-            <DialogDescription>Mudar o modelo não altera as OS que já existem.</DialogDescription>
+            <DialogTitle>{draft?.id ? "Editar tipo de OS" : "Novo tipo de OS"}</DialogTitle>
+            <DialogDescription>Mudar o checklist aqui não altera as OS que já existem.</DialogDescription>
           </DialogHeader>
           {draft && (
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <Label>Nome</Label>
-                  <Input autoFocus value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Ex.: Manutenção de impressora" />
+                  <Input autoFocus value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Ex.: Impressora, Notebook, Monitor" />
                 </div>
                 <div>
-                  <Label>Categoria do equipamento</Label>
-                  <Input value={draft.category || ""} onChange={(e) => setDraft({ ...draft, category: e.target.value })} placeholder="Ex.: Impressora (opcional)" list="ck-categorias" />
+                  <Label>Escolher sozinho quando o equipamento for</Label>
+                  <Input value={draft.category || ""} onChange={(e) => setDraft({ ...draft, category: e.target.value })} placeholder="Categoria (opcional)" list="ck-categorias" />
                   <datalist id="ck-categorias">{categories.map((c) => <option key={c} value={c} />)}</datalist>
                 </div>
               </div>
               <div className="space-y-2 rounded-md border p-3">
                 <label className="flex items-center justify-between gap-3 text-sm">
                   <span>
-                    <span className="block font-medium">Modelo padrão</span>
-                    <span className="block text-xs text-muted-foreground">Entra nas OS cujo equipamento não tem modelo próprio (ou sem equipamento).</span>
+                    <span className="block font-medium">Tipo padrão</span>
+                    <span className="block text-xs text-muted-foreground">OS nova vem com este tipo quando o equipamento não define outro.</span>
                   </span>
                   <Switch checked={draft.is_default} onCheckedChange={(v) => setDraft({ ...draft, is_default: v })} />
                 </label>
@@ -165,7 +164,7 @@ export default function ChecklistTemplatesSettings() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label>Itens</Label>
+                  <Label>Checklist</Label>
                   <span className="text-xs text-muted-foreground">Desmarque "obrigatório" para itens que podem ficar sem marcar.</span>
                 </div>
                 {draft.items.map((it, i) => (
@@ -205,8 +204,8 @@ export default function ChecklistTemplatesSettings() {
       <AlertDialog open={!!toDelete} onOpenChange={(o) => { if (!o) setToDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir o modelo "{toDelete?.name}"?</AlertDialogTitle>
-            <AlertDialogDescription>As OS que já usaram este modelo continuam com os itens. Se quiser só parar de usar, desative em vez de excluir.</AlertDialogDescription>
+            <AlertDialogTitle>Excluir o tipo "{toDelete?.name}"?</AlertDialogTitle>
+            <AlertDialogDescription>As OS desse tipo ficam sem tipo e mantêm os itens do checklist. Se quiser só parar de usar, desative em vez de excluir.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>

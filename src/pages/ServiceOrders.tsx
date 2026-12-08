@@ -38,6 +38,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import type { OsPriority, OsStatus, ServiceOrder } from "@/types/delvor";
 import { OS_STATUS_LABELS } from "@/types/delvor";
+import { listTemplates, type ChecklistTemplate } from "@/lib/osChecklist";
 import { formatBRL } from "@/lib/formatters";
 import OsKanban from "@/components/service-orders/OsKanban";
 
@@ -68,6 +69,14 @@ export default function ServiceOrders() {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | OsStatus>("all");
   const [filterTechnician, setFilterTechnician] = useState<"all" | "unassigned" | string>("all");
+  // Tipo da OS (migration 79): Impressora, Notebook...
+  const [osTypes, setOsTypes] = useState<ChecklistTemplate[]>([]);
+  const [filterType, setFilterType] = useState<string>("all");
+  const typeName = useMemo(() => new Map(osTypes.map((t) => [t.id, t.name])), [osTypes]);
+  useEffect(() => {
+    if (!companyId) return;
+    listTemplates(companyId).then((r) => setOsTypes(r.data));
+  }, [companyId]);
 
   async function load() {
     if (!companyId) return;
@@ -100,6 +109,8 @@ export default function ServiceOrders() {
       if (filterStatus !== "all" && o.status !== filterStatus) return false;
       if (filterTechnician === "unassigned" && o.technician_id) return false;
       if (filterTechnician !== "all" && filterTechnician !== "unassigned" && o.technician_id !== filterTechnician) return false;
+      if (filterType === "none" && (o as any).os_type_id) return false;
+      if (filterType !== "all" && filterType !== "none" && (o as any).os_type_id !== filterType) return false;
       if (!q) return true;
       const blob = [
         String(o.number),
@@ -108,10 +119,11 @@ export default function ServiceOrders() {
         o.reported_issue,
         o.diagnosis,
         o.solution,
+        typeName.get((o as any).os_type_id),
       ].filter(Boolean).join(" ").toLowerCase();
       return blob.includes(q);
     });
-  }, [items, search, filterStatus, filterTechnician]);
+  }, [items, search, filterStatus, filterTechnician, filterType, typeName]);
 
   const stats = useMemo(() => {
     const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
@@ -191,6 +203,16 @@ export default function ServiceOrders() {
             {team.map((t) => <SelectItem key={t.id} value={t.id}>{t.nome}</SelectItem>)}
           </SelectContent>
         </Select>
+        {osTypes.length > 0 && (
+          <Select value={filterType} onValueChange={setFilterType}>
+            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os tipos</SelectItem>
+              {osTypes.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+              <SelectItem value="none">Sem tipo</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
         <Badge variant="secondary" className="text-xs">{filtered.length} de {items.length}</Badge>
 
         <Tabs value={view} onValueChange={(v: any) => setView(v)} className="ml-auto">
@@ -236,7 +258,12 @@ export default function ServiceOrders() {
                     className="cursor-pointer hover:bg-muted/30"
                     onClick={() => navigate(`/service-orders/${o.id}`)}
                   >
-                    <TableCell className="font-mono text-sm">#{String(o.number).padStart(6, "0")}</TableCell>
+                    <TableCell>
+                      <div className="font-mono text-sm">#{String(o.number).padStart(6, "0")}</div>
+                      {typeName.get((o as any).os_type_id) && (
+                        <div className="text-[11px] text-muted-foreground">{typeName.get((o as any).os_type_id)}</div>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <div className="flex flex-col">
                         <span className="font-medium">{o.customers?.name || "—"}</span>

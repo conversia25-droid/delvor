@@ -64,7 +64,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import ImageLightbox from "@/components/ImageLightbox";
 import MobileItemPickerSheet from "@/components/mobile/MobileItemPickerSheet";
 import OsChecklist from "@/components/service-orders/OsChecklist";
-import { isChecklistBlock, pendingMessage, pendingRequired } from "@/lib/osChecklist";
+import { isChecklistBlock, listTemplates, pendingMessage, pendingRequired, setOsType, type ChecklistTemplate } from "@/lib/osChecklist";
+import OsTypeSelect from "@/components/service-orders/OsTypeSelect";
 
 import type {
   ServiceOrder,
@@ -168,6 +169,21 @@ export default function MobileOrderDetail() {
   const [editingItemIdx, setEditingItemIdx] = useState<number | null>(null);
   const [convertConfirmOpen, setConvertConfirmOpen] = useState(false);
   const [converting, setConverting] = useState(false);
+  // Tipo da OS (migration 79)
+  const [osTypes, setOsTypes] = useState<ChecklistTemplate[]>([]);
+  const [checklistKey, setChecklistKey] = useState(0);
+  useEffect(() => {
+    if (!user?.company_id) return;
+    listTemplates(user.company_id).then((r) => setOsTypes(r.data));
+  }, [user?.company_id]);
+
+  async function changeOsType(next: string | null) {
+    if (!os) return;
+    const err = await setOsType(os.id, next);
+    if (err) { toast({ title: "Não foi possível trocar o tipo", description: err, variant: "destructive" }); return; }
+    setOs({ ...os, os_type_id: next } as any);
+    setChecklistKey((k) => k + 1);
+  }
 
   const photoInputRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<number | null>(null);
@@ -802,7 +818,11 @@ export default function MobileOrderDetail() {
         {/* CHECKLIST */}
         <section id="os-checklist" className="scroll-mt-20 space-y-2">
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Checklist</div>
+          {"os_type_id" in os && osTypes.length > 0 && (
+            <OsTypeSelect types={osTypes} value={(os as any).os_type_id ?? null} onChange={changeOsType} disabled={closed} />
+          )}
           <OsChecklist
+            reloadKey={checklistKey}
             osId={os.id}
             companyId={user?.company_id}
             equipmentCategory={equipment?.category}

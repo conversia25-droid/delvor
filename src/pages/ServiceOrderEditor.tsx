@@ -100,7 +100,8 @@ import EquipmentFormDialog from "@/components/service-orders/EquipmentFormDialog
 import OsAttachments from "@/components/service-orders/OsAttachments";
 import OsHistory from "@/components/service-orders/OsHistory";
 import OsChecklist from "@/components/service-orders/OsChecklist";
-import { isChecklistBlock, listChecklist, pendingMessage, pendingRequired } from "@/lib/osChecklist";
+import { isChecklistBlock, listChecklist, listTemplates, osTypeAvailable, pendingMessage, pendingRequired, setOsType, suggestTemplate, type ChecklistTemplate } from "@/lib/osChecklist";
+import OsTypeSelect from "@/components/service-orders/OsTypeSelect";
 import OsStatusTransitionDialog from "@/components/service-orders/OsStatusTransitionDialog";
 import TransferOsDialog from "@/components/service-orders/TransferOsDialog";
 import { openWhatsApp, pickWhatsapp } from "@/lib/whatsapp";
@@ -175,6 +176,12 @@ export default function ServiceOrderEditor() {
   const [equipmentRefresh, setEquipmentRefresh] = useState(0);
   const [checklistProgress, setChecklistProgress] = useState<{ done: number; total: number; missingRequired: number } | null>(null);
   const [tab, setTab] = useState("diagnostico");
+  // Tipo da OS (migration 79): Impressora, Notebook... define o checklist.
+  const [osTypeId, setOsTypeId] = useState<string | null>(null);
+  const [osTypes, setOsTypes] = useState<ChecklistTemplate[]>([]);
+  const [osTypeOn, setOsTypeOn] = useState(false);
+  const [typeTouched, setTypeTouched] = useState(false);
+  const [checklistKey, setChecklistKey] = useState(0);
   const [technicianId, setTechnicianId] = useState<string | null>(null);
   const [status, setStatus] = useState<OsStatus>("aberta");
   const [priority, setPriority] = useState<OsPriority>("normal");
@@ -233,6 +240,8 @@ export default function ServiceOrderEditor() {
       setDiscount(0);
       setItems([]);
       setRemovedItemIds([]);
+      setOsTypeId(null);
+      setTypeTouched(false);
       setLoading(false);
       return;
     }
@@ -267,6 +276,8 @@ export default function ServiceOrderEditor() {
       setDueAt(o.due_at ? o.due_at.slice(0, 16) : "");
       setWarrantyDays(String(o.warranty_days ?? 90));
       setDiscount(o.discount || 0);
+      setOsTypeId((o as any).os_type_id ?? null);
+      setTypeTouched(false);
       setItems(((ir.data as any[]) ?? []).map((i: any) => ({
         id: i.id,
         kind: i.kind,
@@ -429,6 +440,39 @@ export default function ServiceOrderEditor() {
   }
 
   /* =========================================================
+     TIPO DA OS
+  ========================================================= */
+  useEffect(() => {
+    if (!user?.company_id) return;
+    Promise.all([osTypeAvailable(), listTemplates(user.company_id)]).then(([on, r]) => {
+      setOsTypeOn(on && !r.missing);
+      setOsTypes(r.data);
+    });
+  }, [user?.company_id]);
+
+  // OS nova: o tipo acompanha a categoria do equipamento até a pessoa escolher.
+  useEffect(() => {
+    if (!isNew || os?.id || typeTouched || !osTypeOn) return;
+    setOsTypeId(suggestTemplate(osTypes, equipment?.category)?.id ?? null);
+  }, [isNew, os?.id, typeTouched, osTypeOn, osTypes, equipment?.category]);
+
+  async function changeOsType(next: string | null) {
+    setTypeTouched(true);
+    if (!os?.id) { setOsTypeId(next); return; }
+    const prev = osTypeId;
+    setOsTypeId(next);
+    const err = await setOsType(os.id, next);
+    if (err) {
+      setOsTypeId(prev);
+      toast({ title: "Não foi possível trocar o tipo", description: err, variant: "destructive" });
+      return;
+    }
+    setChecklistKey((k) => k + 1);
+    const t = osTypes.find((x) => x.id === next);
+    toast({ title: t ? `Tipo: ${t.name}` : "OS sem tipo", description: t?.items.length ? "Checklist atualizado. Itens já marcados ficaram." : undefined });
+  }
+
+  /* =========================================================
      SAVE / TRANSIÇÕES
   ========================================================= */
   async function persist(opts?: { newStatus?: OsStatus }) {
@@ -469,6 +513,8 @@ export default function ServiceOrderEditor() {
       discount,
       total,
       remote_jid: customer?.remote_jid || null,
+      // Sem tipo na OS nova, o banco escolhe pelo equipamento (ou o padrão).
+      ...(osTypeOn ? { os_type_id: osTypeId } : {}),
     };
 
     let osId = os?.id;
@@ -482,6 +528,7 @@ export default function ServiceOrderEditor() {
       }
       osId = (data as any).id;
       setOs(data as any);
+      setOsTypeId((data as any).os_type_id ?? null);
     } else {
       const { error } = await supabase.from("service_orders" as any).update(headerPayload).eq("id", osId!);
       if (error) {
@@ -713,6 +760,7 @@ export default function ServiceOrderEditor() {
       companyName: user?.company_name || "Delvor",
       technicianName: techName,
       checklist: ck.data,
+      osTypeName: osTypes.find((t) => t.id === osTypeId)?.name,
     });
   }
 
@@ -913,6 +961,15 @@ export default function ServiceOrderEditor() {
             </button>
           )}
         </div>
+        {osTypeOn && (
+          <div>
+            <Label htmlFor="os-type">Tipo de OS</Label>
+            <OsTypeSelect id="os-type" types={osTypes} value={osTypeId} onChange={changeOsType} disabled={!editable} />
+            {osTypes.length === 0 && (
+              <p className="mt-1 text-[11px] text-muted-foreground">Cadastre os tipos (Impressora, Notebook...) em Configurações → Ativações.</p>
+            )}
+          </div>
+        )}
         <div>
           <Label>Técnico responsável</Label>
           <Select value={technicianId || "__none__"} onValueChange={(v) => setTechnicianId(v === "__none__" ? null : v)} disabled={!editable}>
@@ -1170,6 +1227,8 @@ export default function ServiceOrderEditor() {
               equipmentCategory={equipment?.category}
               editable={editable}
               onProgress={setChecklistProgress}
+              reloadKey={checklistKey}
+              newOsTypeName={osTypes.find((t) => t.id === osTypeId)?.name}
             />
           </div>
         </TabsContent>

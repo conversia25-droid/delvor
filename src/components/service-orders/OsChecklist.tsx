@@ -14,7 +14,7 @@ const fmtWhen = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export default function OsChecklist({
-  osId, companyId, equipmentCategory, editable, onProgress,
+  osId, companyId, equipmentCategory, editable, onProgress, reloadKey, newOsTypeName,
 }: {
   osId: string | null;
   companyId: string | null | undefined;
@@ -22,6 +22,10 @@ export default function OsChecklist({
   editable: boolean;
   /** Avisa quantos marcados/total (para o título da aba). */
   onProgress?: (p: { done: number; total: number; missingRequired: number } | null) => void;
+  /** Muda quando o tipo da OS é trocado (o banco troca os itens): recarrega. */
+  reloadKey?: unknown;
+  /** OS ainda não salva: nome do tipo escolhido, para avisar o que vai entrar. */
+  newOsTypeName?: string | null;
 }) {
   const [items, setItems] = useState<ChecklistItem[]>([]);
   const [templates, setTemplates] = useState<ChecklistTemplate[]>([]);
@@ -40,7 +44,7 @@ export default function OsChecklist({
     setLoading(false);
   }
 
-  useEffect(() => { setLoading(true); load(); }, [osId]);
+  useEffect(() => { setLoading(true); load(); }, [osId, reloadKey]);
   useEffect(() => {
     if (!companyId) return;
     listTemplates(companyId, true).then((r) => setTemplates(r.data));
@@ -90,7 +94,9 @@ export default function OsChecklist({
   if (!osId) {
     return (
       <p className="text-sm text-muted-foreground">
-        Salve a OS para usar o checklist.{suggested ? ` O modelo "${suggested.name}" entra sozinho.` : ""}
+        {newOsTypeName
+          ? `Ao salvar a OS, entram os itens do tipo "${newOsTypeName}".`
+          : "Escolha o tipo da OS (Impressora, Notebook...) e salve: o checklist dele entra sozinho."}
       </p>
     );
   }
@@ -117,7 +123,7 @@ export default function OsChecklist({
       {items.length === 0 && (
         <div className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
           <ClipboardList className="mx-auto mb-1 h-5 w-5" />
-          Nenhum item ainda. {templates.length ? "Use um modelo ou adicione abaixo." : "Adicione abaixo ou crie modelos em Configurações → Ativações."}
+          Nenhum item ainda. {templates.length ? "Escolha o tipo da OS ou adicione abaixo." : "Adicione abaixo ou crie os tipos de OS em Configurações → Ativações."}
         </div>
       )}
 
@@ -195,7 +201,7 @@ export default function OsChecklist({
             value={tplId}
             onChange={(e) => setTplId(e.target.value)}
             className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm sm:max-w-xs"
-            aria-label="Modelo de checklist"
+            aria-label="Juntar itens de outro tipo"
           >
             {templates.map((t) => (
               <option key={t.id} value={t.id}>{t.name}{suggested?.id === t.id ? " (sugerido)" : ""} · {t.items.length} itens</option>
@@ -203,7 +209,7 @@ export default function OsChecklist({
           </select>
           <Button type="button" variant="outline" size="sm" className="h-9" onClick={applyTemplate} disabled={!tplId || busy === "modelo"}>
             {busy === "modelo" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-1 h-4 w-4" />}
-            Usar modelo
+            Juntar itens
           </Button>
         </div>
       )}

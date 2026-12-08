@@ -23,6 +23,8 @@ export interface OsPdfData {
   /** Fallback se company não vier. */
   companyName?: string;
   technicianName?: string;
+  /** Tipo da OS (Impressora, Notebook...). */
+  osTypeName?: string | null;
   /** Checklist de execução (migration 78). */
   checklist?: { label: string; done: boolean; required?: boolean; note?: string | null }[];
   /**
@@ -61,6 +63,7 @@ export function generateOsPdf({
   companyName,
   technicianName,
   checklist,
+  osTypeName,
   output = "download",
 }: OsPdfData): string | Blob | void {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -197,6 +200,7 @@ export function generateOsPdf({
   y += 5;
 
   const info: string[] = [];
+  if (osTypeName) info.push(`Tipo: ${osTypeName}`);
   info.push(`Abertura: ${fmtDate(os.created_at)}`);
   if (os.due_at) info.push(`Prazo: ${fmtDate(os.due_at)}`);
   if (os.scheduled_at) info.push(`Visita: ${fmtDate(os.scheduled_at)}`);
