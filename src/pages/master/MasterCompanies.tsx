@@ -312,6 +312,7 @@ export default function MasterCompanies() {
                       <Button asChild size="sm"><Link to={`/master/empresas/${row.company_id}`}>Abrir empresa</Link></Button>
                       <Button asChild variant="outline" size="sm"><Link to={`/master/billing?company=${row.company_id}`}>Ver financeiro</Link></Button>
                       <Button asChild variant="outline" size="sm"><Link to={`/master/empresas/${row.company_id}/arquivo`}>Arquivo</Link></Button>
+                      <Button asChild variant="outline" size="sm"><Link to={`/master/empresas/${row.company_id}/importar-nex`}>Importar NEX</Link></Button>
                     </div>
                   </div>
                 );

@@ -71,6 +71,7 @@ const MasterCompanies = lazy(() => import("./pages/master/MasterCompanies"));
 const MasterBilling = lazy(() => import("./pages/master/MasterBilling"));
 const MasterBillingCompany = lazy(() => import("./pages/master/MasterBillingCompany"));
 const MasterArchive = lazy(() => import("./pages/master/MasterArchive"));
+const MasterNexImport = lazy(() => import("./pages/master/MasterNexImport"));
 const MasterAffiliates = lazy(() => import("./pages/master/MasterAffiliates"));
 const MasterAsaas = lazy(() => import("./pages/master/MasterAsaas"));
 const MasterYCloud = lazy(() => import("./pages/master/MasterYCloud"));
@@ -569,6 +570,7 @@ function AppContent() {
           <Route path="/master/empresas" element={<ProtectedRoute requireSuperAdmin><MasterProtectedLayout><MasterCompanies /></MasterProtectedLayout></ProtectedRoute>} />
           <Route path="/master/empresas/:companyId" element={<ProtectedRoute requireSuperAdmin><MasterProtectedLayout><MasterBillingCompany /></MasterProtectedLayout></ProtectedRoute>} />
           <Route path="/master/empresas/:companyId/arquivo" element={<ProtectedRoute requireSuperAdmin><MasterProtectedLayout><MasterArchive /></MasterProtectedLayout></ProtectedRoute>} />
+          <Route path="/master/empresas/:companyId/importar-nex" element={<ProtectedRoute requireSuperAdmin><MasterProtectedLayout><MasterNexImport /></MasterProtectedLayout></ProtectedRoute>} />
           <Route path="/master/billing" element={<ProtectedRoute requireSuperAdmin><MasterProtectedLayout><MasterBilling /></MasterProtectedLayout></ProtectedRoute>} />
           <Route path="/master/comunicados" element={<ProtectedRoute requireSuperAdmin><MasterProtectedLayout><MasterAnnouncements /></MasterProtectedLayout></ProtectedRoute>} />
           <Route path="/master/suporte" element={<ProtectedRoute requireSuperAdmin><MasterProtectedLayout><MasterSupport /></MasterProtectedLayout></ProtectedRoute>} />
