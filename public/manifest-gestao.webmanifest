@@ -1,0 +1,44 @@
+{
+  "id": "/app/gestao",
+  "name": "Delvor Gestão",
+  "short_name": "Gestão",
+  "description": "Painel, financeiro e equipe da empresa.",
+  "start_url": "/app/gestao",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "pt-BR",
+  "theme_color": "#541e8a",
+  "background_color": "#541e8a",
+  "icons": [
+    {
+      "src": "/icons/app-gestao-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/app-gestao-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/app-gestao-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/app-gestao-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/app-gestao-apple-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

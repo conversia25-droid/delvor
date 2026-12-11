@@ -29,6 +29,15 @@ root.render(
    (configurado em vite.config) faz com que ao subir deploy
    novo, o SW puxe os novos arquivos e troque silenciosamente.
 ========================================================= */
+// Página /app/<app>: o Chrome avisa que dá para instalar antes da tela carregar;
+// guarda o aviso para o botão "Instalar" usar.
+if (window.location.pathname.startsWith("/app/")) {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    (window as any).__installPrompt = e;
+  });
+}
+
 if ("serviceWorker" in navigator) {
   // Import dinâmico — o módulo `virtual:pwa-register` só existe em build
   // (gerado pelo vite-plugin-pwa). Se falhar (ex: tipos não resolvidos

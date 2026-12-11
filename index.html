@@ -49,6 +49,23 @@
   </head>
 
   <body>
+    <script>
+      /* Apps por função (Técnico/Vendas/Gestão): em /app/<app> o celular tem que
+         ler o manifest DAQUELE app para instalar com nome e ícone dele. */
+      (function () {
+        var m = location.pathname.match(/^\/app\/(tecnico|vendas|gestao)\/?$/);
+        if (!m) return;
+        var k = m[1], names = { tecnico: "Técnico", vendas: "Vendas", gestao: "Gestão" };
+        function set(sel, attr, val, tag, extra) {
+          var el = document.head.querySelector(sel);
+          if (!el) { el = document.createElement(tag); for (var x in extra) el.setAttribute(x, extra[x]); document.head.appendChild(el); }
+          el.setAttribute(attr, val);
+        }
+        set('link[rel="manifest"]', "href", "/manifest-" + k + ".webmanifest", "link", { rel: "manifest" });
+        set('link[rel="apple-touch-icon"]', "href", "/icons/app-" + k + "-apple-180.png", "link", { rel: "apple-touch-icon" });
+        set('meta[name="apple-mobile-web-app-title"]', "content", names[k], "meta", { name: "apple-mobile-web-app-title" });
+      })();
+    </script>
     <div id="root"></div>
     <!-- Runtime env: gerado pelo docker-entrypoint.sh em produção,
          em dev fica com os placeholders literais (cliente Supabase

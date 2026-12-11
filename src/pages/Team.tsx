@@ -13,6 +13,7 @@ import {
   Crown,
   UserMinus,
   UserCheck,
+  Smartphone,
 } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -357,6 +358,7 @@ export default function Team() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" asChild title="Links para a equipe instalar no celular"><a href="/app" target="_blank" rel="noreferrer"><Smartphone className="h-4 w-4 mr-2" /> Apps do celular</a></Button>
           <Button variant="outline" onClick={load} title="Recarregar"><RefreshCw className="h-4 w-4" /></Button>
           {isAdmin && (
             <Dialog open={open} onOpenChange={setOpen}>

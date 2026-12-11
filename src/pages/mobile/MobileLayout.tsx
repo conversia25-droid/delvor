@@ -9,11 +9,12 @@
  */
 import { useState } from "react";
 import { Outlet, useNavigate, useLocation, Link, NavLink } from "react-router-dom";
-import { LogOut, Monitor, Menu, X, Wrench, Sun, Moon, MessageCircle, Check, ClipboardList, Calendar, ShoppingCart } from "lucide-react";
+import { LogOut, Monitor, Menu, X, Wrench, Smartphone, Sun, Moon, MessageCircle, Check, ClipboardList, Calendar, ShoppingCart } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { PWA_APPS, currentPwaApp } from "@/lib/pwaApps";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -36,6 +37,7 @@ export default function MobileLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const pwaApp = currentPwaApp();
 
   // Esconde a bottom nav em sub-páginas (detalhe da OS / editor de venda) —
   // padrão de mobile app onde o usuário "entrou" em algo.
@@ -67,11 +69,11 @@ export default function MobileLayout() {
         style={{ paddingTop: "env(safe-area-inset-top, 0)" }}
       >
         <div className="flex items-center justify-between px-3 h-14">
-          <Link to="/m/orders" className="flex items-center gap-2 font-semibold">
+          <Link to={pwaApp ? PWA_APPS[pwaApp].home : "/m/orders"} className="flex items-center gap-2 font-semibold">
             <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
               <Wrench className="h-4 w-4 text-white" />
             </div>
-            <span className="text-sm">Delvor</span>
+            <span className="text-sm">Delvor{pwaApp ? ` ${PWA_APPS[pwaApp].short}` : ""}</span>
           </Link>
 
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -125,6 +127,10 @@ export default function MobileLayout() {
                   }}
                 >
                   <Monitor className="h-4 w-4 mr-2" /> Versão desktop
+                </Button>
+                <Button variant="ghost" className="w-full justify-start h-12" asChild>
+                  {/* <a>: a página dos apps precisa recarregar (manifest de cada app) */}
+                  <a href="/app"><Smartphone className="h-4 w-4 mr-2" /> Instalar os apps</a>
                 </Button>
                 <Button
                   variant="ghost"

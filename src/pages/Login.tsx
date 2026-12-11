@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect } from "react";
+import { pwaHome } from "@/lib/pwaApps";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -115,6 +116,8 @@ const Login = () => {
           ? requested
           : isSuperAdmin
             ? "/master"
+            : pwaHome()
+              ? pwaHome()!
             : goesToMobile
               ? "/m/orders"
               : "/dashboard";

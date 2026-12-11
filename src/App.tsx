@@ -24,6 +24,7 @@ import { NotificationToast } from "@/components/NotificationToast";
 import SystemAnnouncementBanner from "@/components/SystemAnnouncementBanner";
 import SystemAnnouncementModal from "@/components/SystemAnnouncementModal";
 import MasterSidebar from "@/components/master/MasterSidebar";
+import { pwaHome } from "@/lib/pwaApps";
 import { OnboardingProvider, useOnboarding } from "@/contexts/OnboardingContext";
 import { SubscriptionProvider } from "@/contexts/SubscriptionContext";
 import OnboardingOverlay from "@/components/OnboardingOverlay";
@@ -72,6 +73,7 @@ const MasterBilling = lazy(() => import("./pages/master/MasterBilling"));
 const MasterBillingCompany = lazy(() => import("./pages/master/MasterBillingCompany"));
 const MasterArchive = lazy(() => import("./pages/master/MasterArchive"));
 const MasterNexImport = lazy(() => import("./pages/master/MasterNexImport"));
+const AppInstall = lazy(() => import("./pages/AppInstall"));
 const MasterAffiliates = lazy(() => import("./pages/master/MasterAffiliates"));
 const MasterAsaas = lazy(() => import("./pages/master/MasterAsaas"));
 const MasterYCloud = lazy(() => import("./pages/master/MasterYCloud"));
@@ -181,6 +183,9 @@ function RootRedirect() {
   if (loading) return <FullPageLoader label="Carregando..." />;
   if (isAuthenticated) {
     if (hasRole("super_admin")) return <Navigate to="/master" replace />;
+    // Aberto por um dos apps (Técnico/Vendas/Gestão): vai para a tela dele
+    const appHome = pwaHome();
+    if (appHome) return <Navigate to={appHome} replace />;
     // Só técnico PURO abre no mobile — quem também é vendedor/admin/gerente vai
     // pro desktop, mesmo tendo `tecnico` no perfil. Vendedor precisa das telas
     // de venda/estoque/relatório, que só existem no desktop.
@@ -480,6 +485,9 @@ function AppContent() {
           <Route path="/acompanhar" element={<TrackOrder />} />
           {/* Link do motoqueiro: sem login, por token */}
           <Route path="/entregador" element={<Entregador />} />
+          {/* Apps por função: instalar (e abrir) Técnico / Vendas / Gestão */}
+          <Route path="/app" element={<AppInstall />} />
+          <Route path="/app/:app" element={<AppInstall />} />
           <Route path="/ajuda" element={<ProtectedRoute><ProtectedLayout><Help /></ProtectedLayout></ProtectedRoute>} />
           <Route path="/support" element={<ProtectedRoute><ProtectedLayout><Support /></ProtectedLayout></ProtectedRoute>} />
 
